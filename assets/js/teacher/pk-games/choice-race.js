@@ -11,6 +11,8 @@
                    false＝原地鎖住，鎖完要再答同一題
      lockMs        答錯鎖住多久（毫秒）
      unit          計分單位文字，預設「題」
+     shuffleSides  兩邊題目一樣，但選項排列不同、正確答案也不在同一個位置，避免偷看對方按哪一格
+                   （只有 2 個選項的「成立／不成立」題維持固定順序，免得學生看錯）
    })
    回傳 { destroy() }。結束時會呼叫 api.finish，附上「錯題回顧」給結果畫面。 */
 (function (root) {
@@ -27,7 +29,28 @@
     const unit = cfg.unit || '題';
 
     const questions = [];
-    const questionAt = (i) => { while (questions.length <= i) questions.push(cfg.question(questions.length)); return questions[i]; };
+    const questionAt = (i) => {
+      while (questions.length <= i) {
+        const q = cfg.question(questions.length);
+        q.order = makeOrders(q);
+        questions.push(q);
+      }
+      return questions[i];
+    };
+
+    /* order[key][畫面上第幾格] = 原本 choices 的索引。紅方照原順序；開了 shuffleSides 時，
+       藍方換一種排列，而且正確答案一定落在跟紅方不同的格子。 */
+    function makeOrders(q) {
+      const n = q.choices.length;
+      const identity = Array.from({ length: n }, (_, i) => i);
+      if (!cfg.shuffleSides || n <= 2) return { A: identity, B: identity };
+      let b;
+      do {
+        b = identity.slice();
+        for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+      } while (b.indexOf(q.answer) === q.answer || b.every((v, i) => v === i));
+      return { A: identity, B: b };
+    }
 
     const state = {
       A: { idx: 0, score: 0, locked: false, lockTimer: null },
@@ -70,10 +93,10 @@
       const q = questionAt(st.idx);
       p.prompt.textContent = q.prompt || '';
       p.q.textContent = q.text;
-      p.choices.replaceChildren(...q.choices.map((c, i) => el('button', {
+      p.choices.replaceChildren(...q.order[key].map((orig, pos) => el('button', {
         type: 'button', class: 'pk-math__choice',
-        onpointerdown: (e) => { e.preventDefault(); answer(key, i); },
-      }, [el('kbd', { text: KEYS[key][i] }), el('span', { class: 'pk-math__choice-text', text: String(c) })])));
+        onpointerdown: (e) => { e.preventDefault(); answer(key, pos); },
+      }, [el('kbd', { text: KEYS[key][pos] }), el('span', { class: 'pk-math__choice-text', text: String(q.choices[orig]) })])));
     }
 
     function flash(key, cls) {
@@ -83,11 +106,15 @@
       r.classList.add(cls);
     }
 
-    function answer(key, i) {
+    function answer(key, pos) {
       if (!playing || over) return;
       const st = state[key];
       if (st.locked) return;
       const q = questionAt(st.idx);
+      const order = q.order[key];
+      if (pos >= order.length) return;
+      const i = order[pos];                          // 換回原本 choices 的索引
+      const rightPos = order.indexOf(q.answer);      // 正確答案在這一邊畫面上的格子
       const btns = panels[key].choices.children;
       if (i === q.answer) {
         st.score++;
@@ -103,14 +130,14 @@
       if (m.picks[key] === undefined) m.picks[key] = i;
       misses.set(st.idx, m);
       st.locked = true;
-      if (btns[i]) btns[i].classList.add('is-wrong');
-      if (reveal && btns[q.answer]) btns[q.answer].classList.add('is-right');
+      if (btns[pos]) btns[pos].classList.add('is-wrong');
+      if (reveal && btns[rightPos]) btns[rightPos].classList.add('is-right');
       panels[key].root.classList.add('is-locked');
       st.lockTimer = setTimeout(() => {
         st.locked = false;
         panels[key].root.classList.remove('is-locked');
         if (reveal) { st.idx++; paint(key); }
-        else if (btns[i]) btns[i].classList.remove('is-wrong');
+        else if (btns[pos]) btns[pos].classList.remove('is-wrong');
       }, lockMs);
     }
 

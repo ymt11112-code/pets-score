@@ -317,6 +317,7 @@
         layout: 'expr',
         revealOnWrong: true,
         lockMs: 1800,
+        shuffleSides: true,
       });
     },
   });
