@@ -123,9 +123,10 @@
     const rhs = fill(rhsTpl, v);
     const ok = same(evalExpr(lhs), evalExpr(rhs));
     return {
-      prompt: '這個等式成立嗎？',
+      prompt: '上下兩個算式的答案一樣嗎？',
       text: lhs + ' = ' + rhs,
-      choices: ['⭕ 成立（兩邊相等）', '❌ 不成立'],
+      lines: [lhs, rhs],   // 畫面上把兩個算式上下排，比擠成一長行好讀
+      choices: ['⭕ 一樣（等式成立）', '❌ 不一樣'],
       answer: ok ? 0 : 1,
       note: (ok ? '成立。' : '不成立！') + note,
     };

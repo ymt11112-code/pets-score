@@ -161,6 +161,13 @@ body.pk-open { overflow: hidden; }
 .pk-math__prompt:empty { display: none; }
 .pk-math__q { font-size: clamp(48px, 7vw, 96px); font-weight: 900; letter-spacing: 2px; }
 .pk-math--expr .pk-math__q { font-size: clamp(28px, 3.6vw, 54px); letter-spacing: 1px; line-height: 1.25; }
+/* 等式題：兩個算式上下排，中間「＝？」 */
+.pk-math__q--stack { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pk-math__line { white-space: nowrap; }
+.pk-math--expr .pk-math__q--stack { font-size: clamp(26px, 3.2vw, 50px); }
+.pk-math__eq { font-size: .6em; color: var(--gold); line-height: 1.1; }
+.pk-review__q--stack { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; }
+.pk-review__eq { font-size: 15px; color: var(--ink-mute); padding-left: 1em; }
 .pk-math--expr .pk-math__choices { grid-template-columns: 1fr; gap: 10px; }
 .pk-math--expr .pk-math__choice { justify-content: flex-start; padding: 14px 18px; font-size: clamp(20px, 2.3vw, 32px); }
 .pk-math__choice.is-right { background: #c9f5dc; box-shadow: 0 0 0 4px #2bd17e, 0 6px 0 rgba(0, 0, 0, .2); }

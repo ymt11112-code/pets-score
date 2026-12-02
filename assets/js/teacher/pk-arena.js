@@ -382,7 +382,11 @@
         el('summary', { class: 'pk-review__head', text: '📝 錯題回顧（' + review.length + ' 題）' }),
         el('div', { class: 'pk-review__list' }, review.map((r) => el('div', { class: 'pk-review__item' }, [
           r.prompt ? el('div', { class: 'pk-review__prompt', text: r.prompt }) : null,
-          el('div', { class: 'pk-review__q', text: r.text }),
+          r.lines
+            ? el('div', { class: 'pk-review__q pk-review__q--stack' }, [
+              el('div', { text: r.lines[0] }), el('div', { class: 'pk-review__eq', text: '＝ ？' }), el('div', { text: r.lines[1] }),
+            ])
+            : el('div', { class: 'pk-review__q', text: r.text }),
           el('div', { class: 'pk-review__ans' }, [
             el('span', { class: 'pk-review__right', text: '✔ ' + r.correct }),
           ].concat((r.wrong || []).map((w) => el('span', { class: 'pk-review__wrong' }, [

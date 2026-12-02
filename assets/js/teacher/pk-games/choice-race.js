@@ -92,7 +92,18 @@
       if (!playing) return;
       const q = questionAt(st.idx);
       p.prompt.textContent = q.prompt || '';
-      p.q.textContent = q.text;
+      if (q.lines) {
+        // 等式題：兩個算式上下排，中間放「＝？」
+        p.q.className = 'pk-math__q pk-math__q--stack';
+        p.q.replaceChildren(
+          el('div', { class: 'pk-math__line', text: q.lines[0] }),
+          el('div', { class: 'pk-math__eq', text: '＝ ？' }),
+          el('div', { class: 'pk-math__line', text: q.lines[1] }),
+        );
+      } else {
+        p.q.className = 'pk-math__q';
+        p.q.textContent = q.text;
+      }
       p.choices.replaceChildren(...q.order[key].map((orig, pos) => el('button', {
         type: 'button', class: 'pk-math__choice',
         onpointerdown: (e) => { e.preventDefault(); answer(key, pos); },
@@ -154,6 +165,7 @@
       return Array.from(misses.entries()).sort((x, y) => x[0] - y[0]).map(([, m]) => ({
         prompt: m.q.prompt || '',
         text: m.q.text,
+        lines: m.q.lines || null,
         correct: String(m.q.choices[m.q.answer]),
         wrong: Object.keys(m.picks).map((k) => ({ who: nameOf(k), color: (api.sides.find((s) => s.key === k) || {}).color, pick: String(m.q.choices[m.picks[k]]) })),
         note: m.q.note || '',
