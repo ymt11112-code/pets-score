@@ -320,6 +320,7 @@
     out.chestPrizes = Array.isArray(s.chestPrizes) && s.chestPrizes.length ? s.chestPrizes : base.chestPrizes;
     migratePetStages(out, s, base);
     migratePetPaths(out, s, base);
+    migrateRetiredPetImages(out);
     migratePetImageAssets(out);
     migratePetImageCrossRefs(out);
     out.petNames = Object.assign({}, base.petNames, s.petNames || {});
@@ -391,6 +392,19 @@
           }
         });
       }
+    });
+  }
+
+  /* 已經從 repo 刪掉的內建圖片：舊存檔裡還記著這些網址（不論是相對路徑還是 GitHub 完整網址）
+     就清空，交給 migratePetImageAssets 補上目前的預設圖，避免顯示破圖。 */
+  const RETIRED_PET_IMAGE_PATTERNS = { '02cat': /\/02cat\/shared-v\d+\.png/ };
+  function migrateRetiredPetImages(out) {
+    Object.keys(RETIRED_PET_IMAGE_PATTERNS).forEach((petId) => {
+      const re = RETIRED_PET_IMAGE_PATTERNS[petId];
+      const clean = (v) => (typeof v === 'string' && re.test(v) ? '' : v);
+      if (Array.isArray(out.petImages[petId])) out.petImages[petId] = out.petImages[petId].map(clean);
+      const paths = out.petPathImages[petId];
+      if (paths) Object.keys(paths).forEach((pid) => { if (Array.isArray(paths[pid])) paths[pid] = paths[pid].map(clean); });
     });
   }
 

@@ -139,7 +139,9 @@
   }
   const DEFAULT_PET_IMAGE_ASSETS = {
     '01dog': petImageAssetSet('01dog'),
-    '02cat': petImageAssetSet('02cat'),
+    /* 02cat 不再用另外準備的 shared-vN 共用圖（已刪除），三條路線的 V1–V3 本來就是同一組造型，
+       選路線前借用 path1 的前三張，跟 hamster／otter／trex 一樣。 */
+    '02cat': withPath1AsShared(petImageAssetSet('02cat', ['path1', 'path2', 'path3'])),
     /* 03fox 目前只有 V1–V3 共用造型的照片（三條路線 V4–V10 都各自齊全，那個範圍本來就不會用到
        共用圖），shared 陣列只給到第 3 張，避免指到還沒存在的 shared-v4~v10.png。 */
     '03fox': petImageAssetSet('03fox', undefined, 3),
