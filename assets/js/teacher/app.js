@@ -1264,13 +1264,12 @@
     function studentCard(st) {
       const g = s.groups.find((x) => x.id === st.groupId);
       const lv = M.levelFromXp(st.xp);
-      const stage = M.stageOf(lv.level);
       return el('button', { class: 'roster-card', onclick: () => openStudentProfile(st.id) }, [
         el('div', { class: 'pet-avatar', style: { width: cardSize + 'px', height: cardSize + 'px' } }, [
           st.petId
             ? M.petFace(M.petById(st.petId), Math.round(cardSize * 0.62), lv.level, st.petPathId)
             : el('span', { style: { fontSize: Math.round(cardSize * 0.5) + 'px' }, text: '🎁' }),
-          el('span', { class: 'pet-avatar__badge', text: stage.badge }),
+          st.petId ? el('span', { class: 'pet-avatar__badge pet-avatar__badge--stage', text: M.stageBadgeFor(M.petById(st.petId), lv.level) }) : null,
         ]),
         el('div', { class: 'roster-card__name', text: U.pad2(st.no) + ' ' + st.name }),
         el('div', { class: 'roster-card__sub', text: st.petId ? ('寵物 Lv.' + lv.level + (g ? ' ・ ' + g.name : '')) : ('還沒抽第一隻寵物' + (g ? ' ・ ' + g.name : '')) }),
@@ -4344,7 +4343,14 @@
     pets: pagePets, 'pet-settings': pagePetSettings, badges: pageBadges, messages: pageMessages, ledger: pageLedger, redeem: pageRedeem, board: pageBoard,
     rules: pageRules, settings: pageSettings, system: pageSystemSettings, sync: pageSync,
     storyline: pageStoryline,
+    pk: pagePk,
   };
+
+  /* PK 挑戰專區：大廳和遊戲都在 pk-arena.js／pk-games/，這裡只把後台的共用元件和
+     加點流程（applyRule：會跳加點提示、升級通知、記進點數紀錄）交給它用。 */
+  function pagePk() {
+    return window.PetPk.render({ pageHead, applyRule, refresh: render });
+  }
 
   function go(p) {
     page = p;

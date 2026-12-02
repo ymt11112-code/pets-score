@@ -579,6 +579,29 @@
     return [];
   }
 
+  /* 依這隻寵物自己的進化門檻清單，算出目前等級落在第幾階（索引 0 起算，V1＝0）。
+     造型圖片和頭像右下角的「V 階段」角標都用這裡，兩邊才會一致。 */
+  function stageIndexInLevels(levels, level) {
+    const lv = level == null ? -Infinity : level;
+    let bestIdx = -1;
+    levels.forEach((t, i) => {
+      const min = t.minLevel || 1;
+      if (min <= lv && (bestIdx < 0 || min > (levels[bestIdx].minLevel || 1))) bestIdx = i;
+    });
+    return bestIdx < 0 ? 0 : bestIdx;
+  }
+
+  function stageIndexFor(pet, level) {
+    let levels = null;
+    try { levels = pet ? stageLevelsForPet(pet) : null; } catch (e) { /* store 還沒準備好 */ }
+    return levels && levels.length ? stageIndexInLevels(levels, level) : 0;
+  }
+
+  /* 頭像角標文字：V1、V2…（沒有寵物時回傳空字串） */
+  function stageBadgeFor(pet, level) {
+    return pet ? 'V' + (stageIndexFor(pet, level) + 1) : '';
+  }
+
   /* 依等級挑選老師在後台設定的造型圖片，可另外指定「身分路線」（V4 之後才有意義）。
      等級門檻依這隻寵物的稀有度分級決定（見 stageLevelsForPet），每隻寵物的共用圖存在
      state.petImages[petId]，V4 之後的路線專屬圖存在 state.petPathImages[petId][pathId]，
@@ -599,13 +622,7 @@
     } catch (e) { /* store 還沒準備好 */ }
     if (!levels || !levels.length) return pet.img || '';
 
-    const lv = level == null ? -Infinity : level;
-    let bestIdx = -1;
-    levels.forEach((t, i) => {
-      const min = t.minLevel || 1;
-      if (min <= lv && (bestIdx < 0 || min > (levels[bestIdx].minLevel || 1))) bestIdx = i;
-    });
-    if (bestIdx < 0) bestIdx = 0;
+    const bestIdx = stageIndexInLevels(levels, level);
 
     // V4 以上且有指定路線：優先在該路線內，從符合等級的那一階往回找最近一張圖
     if (pathImages && pathImages.length) {
@@ -839,7 +856,7 @@
     stageLevelsForRarity, stageLevelsForPet, pathCountForRarity, allowedPathsForPet,
     DEFAULT_PET_IMAGE_ASSETS, DEFAULT_PET_RARITIES,
     STORYLINE_TITLE, STORYLINE_CHAPTERS, seedStoryline,
-    xpForNext, levelFromXp, stageOf, petById, allPets, petFace, stageImageFor, petPathName, seedState,
+    xpForNext, levelFromXp, stageOf, petById, allPets, petFace, stageImageFor, stageIndexFor, stageBadgeFor, petPathName, seedState,
     evalBadgeCondition, badgeFace,
   };
 })(window);

@@ -176,6 +176,11 @@ img { max-width: 100%; display: block; }
   background: #fff; border-radius: 50%; width: 22px; height: 22px;
   display: grid; place-items: center; box-shadow: var(--shadow-sm);
 }
+/* V 階段角標：文字比 emoji 寬（V10 有三個字），改成膠囊形狀 */
+.pet-avatar__badge--stage {
+  width: auto; min-width: 22px; padding: 0 6px; border-radius: 11px;
+  font-size: 11.5px; font-weight: 800; color: var(--green); line-height: 1;
+}
 
 /* ---------- Toast ---------- */
 .toast-host { position: fixed; right: 18px; bottom: 18px; z-index: 100; display: flex; flex-direction: column; gap: 10px; }

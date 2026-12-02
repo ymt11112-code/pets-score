@@ -1,0 +1,238 @@
+/* ===== PK 挑戰專區 ===== */
+
+/* ---------- 大廳 ---------- */
+.pk-lobby { display: flex; flex-direction: column; gap: 18px; }
+.pk-lobby > .card { margin: 0; }
+
+.pk-vs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 18px; align-items: stretch; margin-top: 8px; }
+.pk-vs__mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.pk-vs__text { font-size: 40px; font-weight: 900; color: var(--gold-deep); letter-spacing: 2px; }
+
+.pk-side {
+  border: 3px solid var(--side); border-radius: var(--r); padding: 14px;
+  background: color-mix(in srgb, var(--side) 8%, #fff);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.pk-side__label { font-weight: 800; color: var(--side); }
+.pk-side__face {
+  width: 84px; height: 84px; border-radius: 50%; background: #fff; display: grid; place-items: center;
+  font-size: 44px; box-shadow: var(--shadow-sm);
+}
+.pk-side .select { width: 100%; }
+.pk-side__members { font-size: 13px; color: var(--ink-soft); text-align: center; line-height: 1.5; }
+
+.pk-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 6px; }
+.pk-game {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left;
+  border: 2px solid var(--line); border-radius: var(--r); background: #fff; padding: 14px; cursor: pointer;
+  font: inherit; color: var(--ink); transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.pk-game:hover { border-color: var(--green); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.pk-game.is-on { border-color: var(--green); background: var(--green-soft); box-shadow: 0 0 0 3px rgba(23, 153, 107, .18); }
+.pk-game__icon { font-size: 34px; }
+.pk-game__name { font-weight: 900; font-size: 16px; }
+.pk-game__desc { font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+.pk-game__keys { font-size: 12px; color: var(--ink-mute); }
+
+.pk-options { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.pk-options__field { min-width: 200px; }
+
+.pk-start-row { display: flex; justify-content: center; }
+.pk-start { font-size: 20px; padding: 14px 44px; border-radius: 999px; }
+.pk-start[disabled] { opacity: .5; cursor: not-allowed; }
+
+.pk-reward-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pk-reward-row__label { font-weight: 800; min-width: 130px; }
+.pk-reward-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.pk-num { width: 72px; }
+
+.pk-history { display: flex; flex-direction: column; }
+.pk-history__row {
+  display: grid; grid-template-columns: 90px 120px 1fr 1.2fr 80px; gap: 10px; align-items: center;
+  padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 13.5px;
+}
+.pk-history__row:last-child { border-bottom: 0; }
+.pk-history__time, .pk-history__paid { color: var(--ink-mute); font-size: 12.5px; }
+.pk-history__match b { font-weight: 700; }
+.pk-history__match b.is-win { color: var(--green); }
+
+@media (max-width: 760px) {
+  .pk-vs { grid-template-columns: 1fr; }
+  .pk-history__row { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- 對戰舞台（全螢幕覆蓋） ---------- */
+body.pk-open { overflow: hidden; }
+.pk-arena {
+  position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column;
+  background: linear-gradient(160deg, #0e4d47 0%, #12645a 55%, #0a3b36 100%); color: #fff;
+}
+.pk-arena__bar {
+  display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: center; gap: 16px;
+  padding: 12px 20px; background: rgba(0, 0, 0, .18);
+}
+.pk-arena__side { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; }
+.pk-arena__side--b { flex-direction: row-reverse; justify-self: end; }
+.pk-arena__side .pet-face, .pk-arena__emoji {
+  width: 52px; height: 52px; border-radius: 50%; background: #fff; display: grid; place-items: center;
+  box-shadow: 0 0 0 4px var(--side); font-size: 30px;
+}
+.pk-arena__name { color: #fff; text-shadow: 0 2px 0 var(--side); }
+.pk-arena__title { text-align: center; }
+.pk-arena__game { font-size: 20px; font-weight: 900; }
+.pk-arena__keys { font-size: 13px; opacity: .75; margin-top: 2px; }
+.pk-arena__tools { display: flex; gap: 8px; }
+.pk-arena__btn {
+  width: 40px; height: 40px; border-radius: 12px; border: 0; cursor: pointer; font-size: 18px;
+  background: rgba(255, 255, 255, .15); color: #fff;
+}
+.pk-arena__btn:hover { background: rgba(255, 255, 255, .28); }
+
+.pk-stage { position: relative; flex: 1; min-height: 0; display: flex; padding: 20px; user-select: none; -webkit-user-select: none; }
+.pk-stage kbd {
+  display: inline-grid; place-items: center; min-width: 1.8em; height: 1.8em; padding: 0 .35em;
+  border-radius: 8px; background: rgba(255, 255, 255, .9); color: var(--ink); font: 800 .8em/1 var(--font);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .25);
+}
+.pk-msg { margin: auto; font-size: 22px; }
+
+/* 開場倒數 */
+.pk-countdown {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-items: center;
+  font-size: clamp(90px, 18vw, 220px); font-weight: 900; color: #fff;
+  background: rgba(10, 59, 54, .55); text-shadow: 0 8px 0 rgba(0, 0, 0, .25);
+}
+.pk-countdown.is-pop { animation: pk-pop .7s ease-out; }
+@keyframes pk-pop { 0% { transform: scale(.4); opacity: 0; } 40% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+
+/* 結果畫面 */
+/* 結果卡用 margin:auto 置中：內容太高（錯題回顧很長）時可以往下捲，不會被切掉頂端 */
+.pk-stage--result { align-items: flex-start; }
+.pk-result {
+  margin: auto; max-width: 860px;
+  background: #fff; color: var(--ink); border-radius: 28px; padding: 32px 40px; text-align: center;
+  min-width: min(560px, 92vw); box-shadow: 0 0 0 8px var(--side), var(--shadow-lg); animation: pk-pop .6s ease-out;
+}
+.pk-result__crown { font-size: 80px; line-height: 1; }
+.pk-result__title { font-size: 40px; font-weight: 900; margin-top: 8px; color: var(--side); }
+.pk-result__summary { font-size: 18px; color: var(--ink-soft); margin-top: 6px; }
+.pk-result__plan { margin: 20px 0 4px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.pk-result__row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--bg-soft); }
+.pk-result__who { font-weight: 900; }
+.pk-result__tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--gold-soft); color: #8a5a00; font-weight: 800; }
+.pk-result__gain { margin-left: auto; font-weight: 800; color: var(--green); }
+.pk-stage--result { overflow-y: auto; }
+.pk-review { margin-top: 18px; text-align: left; border: 2px solid var(--line); border-radius: 16px; overflow: hidden; }
+.pk-review__head { cursor: pointer; padding: 10px 14px; font-weight: 900; background: var(--gold-soft); }
+.pk-review__list { max-height: 38vh; overflow-y: auto; display: flex; flex-direction: column; }
+.pk-review__item { padding: 12px 16px; border-top: 1px solid var(--line); }
+.pk-review__prompt { font-size: 12.5px; color: var(--ink-mute); }
+.pk-review__q { font-size: 22px; font-weight: 900; margin: 2px 0 6px; }
+.pk-review__ans { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 16px; }
+.pk-review__right { color: var(--green); font-weight: 900; }
+.pk-review__wrong s { color: var(--red); }
+.pk-review__note { margin-top: 6px; font-size: 14px; color: var(--ink-soft); line-height: 1.5; }
+.pk-result__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+.pk-result__actions .btn { font-size: 16px; padding: 10px 20px; }
+
+/* ---------- 遊戲：數學快算 ---------- */
+.pk-math__wrap { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 20px; }
+.pk-math__divider { width: 4px; border-radius: 4px; background: rgba(255, 255, 255, .2); }
+.pk-math__timer {
+  align-self: center; width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 52px; font-weight: 900; background: rgba(255, 255, 255, .12); border: 5px solid var(--gold);
+}
+.pk-math__timer.is-hurry { color: var(--gold); animation: pk-pulse 1s infinite; }
+.pk-math__panel {
+  display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 24px;
+  background: rgba(255, 255, 255, .08); border: 4px solid var(--side); transition: background .2s;
+}
+.pk-math__panel.is-good { animation: pk-flash .45s; }
+.pk-math__panel.is-locked { background: rgba(228, 104, 93, .25); }
+@keyframes pk-flash { 0% { background: rgba(255, 255, 255, .45); } 100% { background: rgba(255, 255, 255, .08); } }
+.pk-math__head { display: flex; justify-content: space-between; align-items: center; font-weight: 900; font-size: 22px; }
+.pk-math__score { font-size: 30px; color: var(--gold); }
+.pk-math__bar { height: 14px; border-radius: 999px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+.pk-math__bar-fill { height: 100%; width: 0; background: var(--side); transition: width .25s; }
+.pk-math__qbox { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.pk-math__prompt { font-size: clamp(16px, 1.8vw, 24px); font-weight: 800; color: var(--gold); }
+.pk-math__prompt:empty { display: none; }
+.pk-math__q { font-size: clamp(48px, 7vw, 96px); font-weight: 900; letter-spacing: 2px; }
+.pk-math--expr .pk-math__q { font-size: clamp(28px, 3.6vw, 54px); letter-spacing: 1px; line-height: 1.25; }
+.pk-math--expr .pk-math__choices { grid-template-columns: 1fr; gap: 10px; }
+.pk-math--expr .pk-math__choice { justify-content: flex-start; padding: 14px 18px; font-size: clamp(20px, 2.3vw, 32px); }
+.pk-math__choice.is-right { background: #c9f5dc; box-shadow: 0 0 0 4px #2bd17e, 0 6px 0 rgba(0, 0, 0, .2); }
+.pk-math__choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pk-math__choice {
+  display: flex; align-items: center; justify-content: center; gap: 14px; padding: 18px 10px;
+  border: 0; border-radius: 18px; background: #fff; color: var(--ink); cursor: pointer;
+  font: 900 clamp(26px, 3.4vw, 44px)/1 var(--font); box-shadow: 0 6px 0 rgba(0, 0, 0, .2);
+}
+.pk-math__choice:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0, 0, 0, .2); }
+.pk-math__choice kbd { font-size: 18px; background: var(--side, var(--green)); color: #fff; }
+.pk-math__panel .pk-math__choice kbd { background: color-mix(in srgb, var(--side) 85%, #000); }
+.pk-math__choice.is-wrong { background: var(--red-soft); animation: pk-shake .35s; }
+@keyframes pk-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+@keyframes pk-pulse { 50% { transform: scale(1.08); } }
+
+/* ---------- 遊戲：拔河 ---------- */
+.pk-tug__wrap { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 20px; }
+.pk-tug__top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.pk-tug__top .pk-tug__score:last-child { text-align: right; }
+.pk-tug__score { font-size: clamp(36px, 5vw, 64px); font-weight: 900; text-shadow: 0 3px 0 rgba(0, 0, 0, .3); }
+.pk-tug__hint { font-size: 18px; opacity: .8; }
+.pk-tug__timer { font-size: 56px; font-weight: 900; padding: 6px 26px; border-radius: 20px; background: rgba(255, 255, 255, .12); }
+.pk-tug__timer.is-hurry { color: var(--gold); animation: pk-pulse 1s infinite; }
+.pk-tug__field { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+.pk-tug__team { font-size: 64px; transform: scaleX(-1); }
+.pk-tug__team--b { transform: none; }
+.pk-tug__rope {
+  --lean: 0;
+  position: relative; height: 26px; border-radius: 999px;
+  background: repeating-linear-gradient(60deg, #c98a43 0 14px, #e5b073 14px 28px);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .2), 0 6px 18px rgba(0, 0, 0, .25);
+}
+.pk-tug__goal { position: absolute; top: -26px; bottom: -26px; width: 6px; border-radius: 6px; background: var(--side); }
+.pk-tug__goal--a { left: 8%; }
+.pk-tug__goal--b { right: 8%; }
+.pk-tug__center { position: absolute; left: 50%; top: -18px; bottom: -18px; width: 3px; margin-left: -1.5px; background: rgba(255, 255, 255, .6); }
+.pk-tug__knot {
+  position: absolute; top: 50%; left: 50%; font-size: 56px; line-height: 1;
+  transform: translate(-50%, -50%); transition: left .35s cubic-bezier(.3, 1.6, .5, 1);
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .35));
+}
+.pk-tug__controls { display: grid; grid-template-columns: 1fr auto 1fr; gap: 20px; align-items: center; }
+.pk-tug__mid { display: flex; flex-direction: column; gap: 10px; }
+.pk-tug__mid .btn { background: rgba(255, 255, 255, .9); }
+.pk-tug__btn {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px; border: 0; border-radius: 24px;
+  background: var(--side); color: #fff; cursor: pointer; font: 900 28px/1.1 var(--font);
+  box-shadow: 0 8px 0 color-mix(in srgb, var(--side) 70%, #000);
+}
+.pk-tug__btn:active { transform: translateY(4px); box-shadow: 0 4px 0 color-mix(in srgb, var(--side) 70%, #000); }
+.pk-tug__btn-name { font-size: 18px; opacity: .9; }
+
+/* ---------- 遊戲：反應力 ---------- */
+.pk-react__wrap { flex: 1; display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 16px; }
+.pk-react__half {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  border-radius: 24px; border: 4px solid var(--side); background: color-mix(in srgb, var(--side) 22%, transparent);
+  cursor: pointer; touch-action: manipulation;
+}
+.pk-react__half:active { background: color-mix(in srgb, var(--side) 40%, transparent); }
+.pk-react__name { font-size: 26px; font-weight: 900; }
+.pk-react__score { display: flex; gap: 10px; }
+.pk-react__pip { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #fff; }
+.pk-react__pip.is-on { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 12px var(--gold); }
+.pk-react__key { font-size: 40px !important; }
+.pk-react__center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+.pk-react__signal {
+  width: min(36vw, 52vh); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  font-size: clamp(40px, 6vw, 80px); font-weight: 900; /* 不加轉場：變綠要瞬間，反應時間才公平 */
+  box-shadow: inset 0 -10px 0 rgba(0, 0, 0, .18), 0 10px 30px rgba(0, 0, 0, .3);
+}
+.pk-react__signal.is-wait { background: #6b7d78; color: rgba(255, 255, 255, .8); }
+.pk-react__signal.is-go { background: #2bd17e; color: #fff; }
+.pk-react__signal.is-foul { background: var(--red); color: #fff; }
+.pk-react__signal.is-win { background: var(--side, var(--gold)); color: #fff; }
+.pk-react__info { font-size: 22px; font-weight: 800; min-height: 1.5em; text-align: center; }

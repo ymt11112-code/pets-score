@@ -31,13 +31,12 @@
   /* ---------- 小元件 ---------- */
   function petAvatar(st, size, showCos) {
     const pet = M.petById(st.petId);
-    const level = M.levelFromXp(st.xp).level;
-    const stage = M.stageOf(level);
+    const displayLevel = S.avatarDisplayLevel(st);
     const cos = showCos && st.equipped ? M.COSMETICS.find((c) => c.id === st.equipped) : null;
     return el('span', { class: 'mate__avatar', style: { width: size + 'px', height: size + 'px', fontSize: Math.round(size * 0.55) + 'px' } }, [
-      M.petFace(pet, Math.round(size * 0.62), S.avatarDisplayLevel(st), st.petPathId),
+      M.petFace(pet, Math.round(size * 0.62), displayLevel, st.petPathId),
       cos ? el('span', { class: 'mate__cos', text: cos.emoji }) : null,
-      el('span', { class: 'pet-avatar__badge', text: stage.badge, style: { right: '-4px', bottom: '-4px' } }),
+      st.petId ? el('span', { class: 'pet-avatar__badge pet-avatar__badge--stage', text: M.stageBadgeFor(pet, displayLevel), style: { right: '-4px', bottom: '-4px' } }) : null,
     ]);
   }
 
