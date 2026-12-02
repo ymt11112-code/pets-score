@@ -88,7 +88,9 @@ body.pk-open { overflow: hidden; }
 }
 .pk-arena__btn:hover { background: rgba(255, 255, 255, .28); }
 
-.pk-stage { position: relative; flex: 1; min-height: 0; display: flex; padding: 20px; user-select: none; -webkit-user-select: none; }
+.pk-stage { position: relative; flex: 1; min-height: 0; display: flex; padding: 20px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* 觸控螢幕：搶按區不要觸發捲動、縮放或長按選單，連拍也不會被當成雙擊放大 */
+.pk-tug__btn, .pk-react__half, .pk-math__choice { touch-action: none; -webkit-tap-highlight-color: transparent; }
 .pk-stage kbd {
   display: inline-grid; place-items: center; min-width: 1.8em; height: 1.8em; padding: 0 .35em;
   border-radius: 8px; background: rgba(255, 255, 255, .9); color: var(--ink); font: 800 .8em/1 var(--font);
@@ -205,7 +207,8 @@ body.pk-open { overflow: hidden; }
 .pk-tug__mid { display: flex; flex-direction: column; gap: 10px; }
 .pk-tug__mid .btn { background: rgba(255, 255, 255, .9); }
 .pk-tug__btn {
-  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px; border: 0; border-radius: 24px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 22px;
+  min-height: clamp(140px, 24vh, 260px); border: 0; border-radius: 24px;
   background: var(--side); color: #fff; cursor: pointer; font: 900 28px/1.1 var(--font);
   box-shadow: 0 8px 0 color-mix(in srgb, var(--side) 70%, #000);
 }
@@ -217,7 +220,7 @@ body.pk-open { overflow: hidden; }
 .pk-react__half {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
   border-radius: 24px; border: 4px solid var(--side); background: color-mix(in srgb, var(--side) 22%, transparent);
-  cursor: pointer; touch-action: manipulation;
+  cursor: pointer;
 }
 .pk-react__half:active { background: color-mix(in srgb, var(--side) 40%, transparent); }
 .pk-react__name { font-size: 26px; font-weight: 900; }

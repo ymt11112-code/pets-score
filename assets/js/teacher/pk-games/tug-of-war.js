@@ -53,7 +53,8 @@
 
       const sideBtn = (sd, keyLabel) => el('button', {
         type: 'button', class: 'pk-tug__btn', style: { '--side': sd.color },
-        onclick: () => point(sd.key),
+        // 用 pointerdown 而不是 click：觸控螢幕一碰就算、不用等放開，兩邊同時拍也各算各的
+        onpointerdown: (e) => { e.preventDefault(); point(sd.key); },
       }, [el('span', { class: 'pk-tug__btn-name', text: sd.name }), el('span', { text: '+1 分' }), el('kbd', { text: keyLabel })]);
 
       stage.appendChild(el('div', { class: 'pk-tug__wrap' }, [

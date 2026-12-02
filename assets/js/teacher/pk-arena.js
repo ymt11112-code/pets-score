@@ -228,7 +228,8 @@
     let finished = false;
     let historyId = '';
 
-    const stage = el('div', { class: 'pk-stage' });
+    // 觸控螢幕長按會跳出右鍵選單，比賽中會擋住畫面，這裡直接擋掉
+    const stage = el('div', { class: 'pk-stage', oncontextmenu: (e) => e.preventDefault() });
     const sideTag = (sd) => el('div', { class: 'pk-arena__side' + (sd.key === 'B' ? ' pk-arena__side--b' : ''), style: { '--side': sd.color } }, [
       sd.student ? M.petFace(M.petById(sd.student.petId), 44, M.levelFromXp(sd.student.xp).level, sd.student.petPathId) : el('span', { class: 'pk-arena__emoji', text: sd.emoji }),
       el('span', { class: 'pk-arena__name', text: sd.name }),
