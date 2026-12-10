@@ -145,26 +145,32 @@ body.no-avatar-frame .avatar-card.is-absent .avatar-card__face {
 }
 
 /* ---------- 個人資料視窗（點單一學生頭像跳出） ---------- */
-.profile-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+/* 左右兩欄：左邊是寵物大圖與學生資料（捲動時固定不動），右邊是橫排分頁與內容 */
+.profile-split { display: grid; grid-template-columns: minmax(260px, 31%) minmax(0, 1fr); gap: 20px; align-items: start; }
+.profile-head { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; position: sticky; top: 0; }
+.profile-head .pet-face { width: 100% !important; height: min(380px, 39vh) !important; object-fit: contain; }
+.profile-head .pet-face--emoji { font-size: min(220px, 30vh) !important; }
+.profile-head__info { width: 100%; }
 .profile-head__name { font-size: 30px; font-weight: 900; }
 .profile-head__pet { font-size: 18px; }
-.profile-head__stats .pill { font-size: 17px; }
-.profile-head__stats { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.profile-head__bar { margin-top: 10px; max-width: 420px; }
+.profile-head__stats .pill { font-size: 16px; }
+.profile-head__stats { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+.profile-head__bar { margin-top: 10px; }
 .profile-head__next { font-size: 16px; color: var(--ink-mute); margin-top: 4px; }
-.profile-layout { display: flex; gap: 18px; align-items: flex-start; }
-.profile-nav { display: flex; flex-direction: column; gap: 4px; width: 180px; flex: 0 0 180px; }
+.profile-main { min-width: 0; }
+.profile-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .profile-nav__item {
-  display: flex; align-items: center; gap: 8px; text-align: left; padding: 10px 12px; border-radius: 12px;
-  font-weight: 700; font-size: 17px; color: var(--ink-soft); transition: .14s;
+  display: flex; align-items: center; gap: 6px; padding: 10px 13px; border-radius: 999px;
+  font-weight: 700; font-size: 17px; color: var(--ink-soft); background: var(--bg-soft); white-space: nowrap; transition: .14s;
 }
-.profile-nav__item:hover { background: var(--bg-soft); }
+.profile-nav__item:hover { color: var(--brand); }
 .profile-nav__item.is-active { background: var(--green-soft); color: var(--brand); }
-.profile-content { flex: 1 1 auto; min-width: 0; }
+.profile-content { min-width: 0; }
 .profile-content .seg-toggle__btn { font-size: 17px; }
-@media (max-width: 640px) {
-  .profile-layout { flex-direction: column; }
-  .profile-nav { flex-direction: row; overflow-x: auto; width: auto; flex: none; }
+@media (max-width: 760px) {
+  .profile-split { grid-template-columns: minmax(0, 1fr); }
+  .profile-head { position: static; }
+  .profile-head .pet-face { height: 220px !important; }
 }
 
 /* ---------- 底部工具列（批次加點頁，貼齊內容區底部，簡明如 ClassDojo） ---------- */
@@ -854,7 +860,7 @@ button.roster-card:hover { border-color: var(--green); background: #fff; transfo
 .log-amt.is-minus { color:var(--red); }
 .log-amt--zero { opacity:.42; background:transparent; font-weight:600; }
 /* 學生檔案視窗加寬，點數紀錄的文字與數值不用換行。 */
-.modal--wide:has(.profile-layout) { width: min(1120px, 100%); }
+.modal--wide:has(.profile-split) { width: min(1280px, 100%); }
 .profile-content .log-row__name,.profile-content .log-row__meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .profile-content .log-row .grow { min-width: 0; }
 .profile-content .log-row__amounts { flex-wrap: nowrap; flex: 0 0 auto; }
