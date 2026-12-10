@@ -1053,6 +1053,8 @@
         const st = s.students.find((x) => x.id === id);
         if (!st) return;
         applyDelta(st, { points: -(e.points || 0), coins: -(e.coins || 0), xp: -(e.xp || 0) });
+        /* 回沖扣分只是把點數還回去，不算新賺到的累積點數。 */
+        if ((e.points || 0) < 0) st.totalPoints = Math.max(0, (st.totalPoints || 0) + e.points);
         if ((e.points || 0) > 0) {
           st.totalPoints = Math.max(0, (st.totalPoints || 0) - e.points);
           if (e.ruleId && st.ruleCount && st.ruleCount[e.ruleId]) st.ruleCount[e.ruleId] -= 1;
@@ -1070,6 +1072,12 @@
         }
       }
     });
+  }
+
+  /* 永久刪除一筆紀錄（按錯或測試用）：還沒撤銷的先回沖，再把紀錄整筆移除。 */
+  function deleteEntry(entryId) {
+    undoEntry(entryId); // 已經撤銷過的不會重複回沖
+    commit((s) => { s.ledger = s.ledger.filter((x) => x.id !== entryId); });
   }
 
   /* 編輯一筆既有紀錄（自動用差額補上或收回點數／XP／金幣） */
@@ -1830,7 +1838,7 @@
     init, subscribe, commit, get, getConfig, saveConfig, getSync,
     student, group, rule, activeLedger, todayPoints, yesterdayPoints, weeklyGain, groupPoints, weekStartTs,
     groupChestInfo, openGroupChest, drawGroupChestLottery,
-    subjects, subjectTotals, setCurrentSubject, saveSubjects, award, awardClass, undoEntry, editEntry, feedPet, unlockCosmetic, equipCosmetic, choosePet, choosePetPath, choosePetPathFor, giftPetPath, renamePetPath, redeem,
+    subjects, subjectTotals, setCurrentSubject, saveSubjects, award, awardClass, undoEntry, deleteEntry, editEntry, feedPet, unlockCosmetic, equipCosmetic, choosePet, choosePetPath, choosePetPathFor, giftPetPath, renamePetPath, redeem,
     avatarDisplayLevel, setAvatarStage, setAvatarStageFor,
     canCollectPets, adoptPet, drawPetGacha, drawFirstPet, firstDrawPool, switchMainPet, setDisplayPet, petPathClaimedCount, petInstances,
     sendMessage, studentMessages, unreadMessageCount, markMessagesRead, claimMessageReward,

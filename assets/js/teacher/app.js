@@ -435,6 +435,18 @@
     });
   }
 
+  function deleteButton(e, after) {
+    return el('button', {
+      class: 'btn btn--ghost btn--sm', 'data-entry-delete': '', text: '🗑️ 刪除', title: '從紀錄中永久移除（按錯或測試用）',
+      onclick: () => U.confirmDialog('永久刪除這筆紀錄？', '「' + e.label + '」會從紀錄中移除，無法復原。' + (e.undone ? '' : '這筆給的點數、經驗與金幣也會收回。'), '刪除').then((ok) => {
+        if (!ok) return;
+        S.deleteEntry(e.id);
+        U.toast('已刪除紀錄', 'warn');
+        if (after) after();
+      }),
+    });
+  }
+
   function openEditEntry(e) {
     const roster = S.get().students.slice().sort((a, b) => (a.no || 0) - (b.no || 0));
     const originalIds = e.studentIds.filter((id) => roster.some((st) => st.id === id));
@@ -860,12 +872,12 @@
             el('div', { class: 'log-row__meta', text: U.fmtDateTime(e.ts) + (e.note ? ' · ' + e.note : '') }),
           ]),
           entryAmounts(e),
-          e.undone
-            ? el('span', { class: 'pill pill--gray', text: '已撤銷' })
-            : el('div', { class: 'row', style: { gap: '4px' } }, [
+          el('div', { class: 'row', style: { gap: '4px' } }, (e.undone
+            ? [el('span', { class: 'pill pill--gray', text: '已撤銷' })]
+            : [
                 el('button', { class: 'btn btn--ghost btn--sm', text: '編輯', onclick: () => openEditEntry(e) }),
                 el('button', { class: 'btn btn--danger btn--sm', text: '撤銷', onclick: () => { undo(e); refresh(); } }),
-              ]),
+              ]).concat([deleteButton(e, refresh)])),
         ]))) : el('div', { class: 'empty', text: '還沒有紀錄' }));
       } else if (tab === 'badges') {
         const earned = st.badges || [];
@@ -2899,7 +2911,7 @@
             const names = e.studentIds.map((id) => (S.student(id) || {}).name).filter(Boolean);
             return el('tr', { class: e.undone ? 'is-undone' : '' }, [
               el('td', { class: 'nowrap', text: U.fmtDateTime(e.ts) }),
-              el('td', { text: names.length > 2 ? names[0] + ' 等 ' + names.length + ' 人' : names.join('、') || '—' }),
+              el('td', { class: 'nowrap', text: names.length > 2 ? names[0] + ' 等 ' + names.length + ' 人' : names.join('、') || '—' }),
               el('td', {}, [
                 el('b', { text: e.label }),
                 e.note ? el('div', { class: 'cell-student__meta', text: e.note }) : null,
@@ -2909,12 +2921,12 @@
               el('td', { class: 'col-hide-sm' }, [el('b', { style: { color: e.points < 0 ? 'var(--red)' : 'var(--green)' }, text: (e.points > 0 ? '+' : '') + e.points })]),
               el('td', { class: 'col-hide-sm muted', text: (e.xp ? '+' + e.xp + ' XP' : '—') + ' / ' + (e.coins ? (e.coins > 0 ? '+' : '') + e.coins : '—') }),
               el('td', { class: 'col-hide-sm muted', text: e.by || '—' }),
-              el('td', {}, [e.undone
-                ? el('span', { class: 'pill pill--gray', text: '已撤銷' })
-                : el('div', { class: 'row', style: { gap: '6px', flexWrap: 'nowrap' } }, [
+              el('td', {}, [el('div', { class: 'row', style: { gap: '6px', flexWrap: 'nowrap' } }, (e.undone
+                ? [el('span', { class: 'pill pill--gray', text: '已撤銷' })]
+                : [
                     el('button', { class: 'btn btn--ghost btn--sm', text: '編輯', onclick: () => openEditEntry(e) }),
                     el('button', { class: 'btn btn--danger btn--sm', text: '撤銷', onclick: () => undo(e) }),
-                  ])]),
+                  ]).concat([deleteButton(e)]))]),
             ]);
           }) : [el('tr', {}, [el('td', { colspan: '8' }, [el('div', { class: 'empty', text: '這個範圍內沒有紀錄' })])])]),
         ]),
