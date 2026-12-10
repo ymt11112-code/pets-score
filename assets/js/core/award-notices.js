@@ -13,15 +13,23 @@
     if (busy || !queue.length) return;
     busy = true;
     const e = queue.shift();
-    const box = U.el('div', { class: 'award-notice' }, [
+    const names = (S.get().students || []).filter(x => e.studentIds.indexOf(x.id) >= 0).sort((a,b)=>a.no-b.no).map(x => x.name);
+    // 超過 4 人改用畫面中央的大框（每行 4 個姓名），讓台下學生看得到自己。
+    const big = names.length > 4;
+    const title = (names.length ? '' : e.studentIds.length + ' 位學生 ') + e.label + ' +' + e.points + ' 點';
+    const box = U.el('div', { class: 'award-notice' + (big ? ' award-notice--big' : '') }, [
       U.el('span', { class: 'award-notice__icon', text: '✅' }),
-      U.el('strong', { text: e.studentIds.length + ' 位學生 ' + e.label + ' +' + e.points + ' 點' }),
+      U.el('div', { class: 'award-notice__body' }, [
+        U.el('strong', { text: title }),
+        U.el('div', { class: 'award-notice__names' }, names.map(name => U.el('span', { text: name }))),
+      ]),
       U.el('button', { text: '×', 'aria-label': '關閉加分提示', onclick: dismiss })
     ]);
+    host.classList.toggle('is-big', big);
     let timer;
     function dismiss() { if (!busy || !box.isConnected) return; clearTimeout(timer); box.remove(); busy = false; next(); }
     host.append(box);
-    timer = setTimeout(dismiss, 5000);
+    timer = setTimeout(dismiss, big ? 8000 : 5000);
   }
   S.subscribe(s => {
     const entries = s.ledger || [];
