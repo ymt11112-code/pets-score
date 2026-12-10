@@ -530,6 +530,8 @@
 
   function pageBatch() {
     const s = S.get();
+    /* 只要有選到人（全選、小組、其他頁面帶過來的）就進入多選模式，下方才會出現「⭐ 加扣點」按鈕 */
+    if (selected.size) multiMode = true;
 
     const seg = el('div', { class: 'seg-toggle' }, [
       el('button', { class: 'seg-toggle__btn' + (batchTab === 'students' ? ' is-active' : ''), text: '👥 學生', onclick: () => { batchTab = 'students'; render(); } }),
