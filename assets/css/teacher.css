@@ -146,19 +146,22 @@ body.no-avatar-frame .avatar-card.is-absent .avatar-card__face {
 
 /* ---------- 個人資料視窗（點單一學生頭像跳出） ---------- */
 .profile-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-.profile-head__name { font-size: 19px; font-weight: 900; }
+.profile-head__name { font-size: 30px; font-weight: 900; }
+.profile-head__pet { font-size: 18px; }
+.profile-head__stats .pill { font-size: 17px; }
 .profile-head__stats { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.profile-head__bar { margin-top: 10px; max-width: 320px; }
-.profile-head__next { font-size: 12.5px; color: var(--ink-mute); margin-top: 4px; }
+.profile-head__bar { margin-top: 10px; max-width: 420px; }
+.profile-head__next { font-size: 16px; color: var(--ink-mute); margin-top: 4px; }
 .profile-layout { display: flex; gap: 18px; align-items: flex-start; }
-.profile-nav { display: flex; flex-direction: column; gap: 4px; width: 150px; flex: 0 0 150px; }
+.profile-nav { display: flex; flex-direction: column; gap: 4px; width: 180px; flex: 0 0 180px; }
 .profile-nav__item {
   display: flex; align-items: center; gap: 8px; text-align: left; padding: 10px 12px; border-radius: 12px;
-  font-weight: 700; font-size: 13.5px; color: var(--ink-soft); transition: .14s;
+  font-weight: 700; font-size: 17px; color: var(--ink-soft); transition: .14s;
 }
 .profile-nav__item:hover { background: var(--bg-soft); }
 .profile-nav__item.is-active { background: var(--green-soft); color: var(--brand); }
 .profile-content { flex: 1 1 auto; min-width: 0; }
+.profile-content .seg-toggle__btn { font-size: 17px; }
 @media (max-width: 640px) {
   .profile-layout { flex-direction: column; }
   .profile-nav { flex-direction: row; overflow-x: auto; width: auto; flex: none; }
@@ -203,9 +206,10 @@ body.no-avatar-frame .avatar-card.is-absent .avatar-card__face {
 /* 個人／多人加扣點視窗裡的規則格線：按鈕縮小一點，一排放 4 個，方便快速點選 */
 .rule-grid--dense { grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .rule-grid--dense .rule-btn { padding: 10px 6px; }
-.rule-grid--dense .rule-btn__emoji { font-size: 16px; }
-.rule-grid--dense .rule-btn__pts { font-size: 14px; }
-.rule-grid--dense .rule-btn__label { font-size: 11px; margin-top: 2px; }
+.rule-grid--dense .rule-btn__emoji { font-size: 30px; }
+.rule-grid--dense .rule-btn__emoji .clay-icon { width: 52px; height: 52px; }
+.rule-grid--dense .rule-btn__pts { font-size: 21px; }
+.rule-grid--dense .rule-btn__label { font-size: clamp(12px, 3.2vw, 17px); margin-top: 2px; }
 /* 「規則設定」頁的規則卡片格線：固定 5 個一排（跟批次加點用的 4 欄 --dense 分開一組，
    避免改了這裡連帶影響到批次加點視窗的格線） */
 .rule-grid--cols5 { grid-template-columns: repeat(5, 1fr); gap: 10px; }

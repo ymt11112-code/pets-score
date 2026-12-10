@@ -761,6 +761,17 @@
     });
   }
 
+  /* 學生檔案的寵物大圖：放到最大，但一個圖檔像素最多對應一個螢幕像素，才不會糊。 */
+  function bigPetFace(pet, level, pathId) {
+    const MAX = 240;
+    const face = M.petFace(pet, 160, level, pathId);
+    if (face.tagName === 'IMG') face.addEventListener('load', () => {
+      const sharp = Math.max(face.naturalWidth, face.naturalHeight) / (window.devicePixelRatio || 1);
+      face.style.width = face.style.height = Math.round(Math.min(MAX, sharp)) + 'px';
+    });
+    return face;
+  }
+
   /* ================= 個人學生檔案（點單一學生頭像跳出） ================= */
   function openStudentProfile(studentId) {
     let tab = 'points';
@@ -783,10 +794,10 @@
       const lv = M.levelFromXp(st.xp);
       const pet = M.petById(st.petId);
       headEl.appendChild(el('div', { class: 'profile-head' }, [
-        M.petFace(pet, 84, lv.level, st.petPathId),
+        bigPetFace(pet, lv.level, st.petPathId),
         el('div', { class: 'grow' }, [
           el('div', { class: 'profile-head__name', text: U.pad2(st.no) + ' ' + st.name }),
-          el('div', { class: 'muted', style: { fontSize: '13px' }, text: (st.petName || pet.name) + ' · Lv.' + lv.level }),
+          el('div', { class: 'muted profile-head__pet', text: (st.petName || pet.name) + ' · Lv.' + lv.level }),
           el('div', { class: 'profile-head__stats' }, [
             el('span', { class: 'pill pill--gold', text: '⭐ ' + st.points + ' 點' }),
             el('span', { class: 'pill', text: '🪙 ' + st.coins + ' 金幣' }),
