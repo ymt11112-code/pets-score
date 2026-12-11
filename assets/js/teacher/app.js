@@ -1998,7 +1998,7 @@
         U.toast('上傳中…');
         S.githubUploadImage(file, targetPath)
           .then((url) => { onUploaded(url); U.toast('已上傳並填入圖片！'); })
-          .catch((err) => U.toast('上傳失敗：' + err.message, 'error'));
+          .catch(uploadFailed);
       },
     });
     return el('span', {}, [
@@ -2385,7 +2385,7 @@
         U.toast('上傳中…');
         S.githubUploadImage(file, targetPath)
           .then((url) => { images[idx] = url; save(); paint(); U.toast('已上傳並填入網址！'); })
-          .catch((err) => U.toast('上傳失敗：' + err.message, 'error'));
+          .catch(uploadFailed);
       },
     });
     return el('span', {}, [
@@ -2399,6 +2399,16 @@
       class: 'btn btn--ghost btn--sm', text: '📂 選擇', title: '從 GitHub Repo 裡選一張已經有的圖片',
       onclick: () => openGithubPicker((url) => { images[idx] = url; save(); paint(); }),
     });
+  }
+
+  /* GitHub 回「Bad credentials」＝Token 過期、被刪掉或貼錯，換成看得懂的說明。 */
+  const isBadToken = (err) => /bad credentials/i.test(err.message);
+  const BAD_TOKEN_MSG = 'GitHub Token 已經失效（過期、被刪掉或沒貼完整）。請重新產生一組，貼到「GitHub 上傳設定」。';
+
+  function uploadFailed(err) {
+    if (!isBadToken(err)) return U.toast('上傳失敗：' + err.message, 'error');
+    U.toast(BAD_TOKEN_MSG, 'error');
+    openGithubSettings();
   }
 
   function openGithubPicker(onSelect) {
@@ -2436,6 +2446,14 @@
           ])))
         ));
       }).catch((err) => {
+        if (isBadToken(err)) {
+          gridEl.innerHTML = '';
+          gridEl.appendChild(el('div', { class: 'empty', style: { padding: '14px' } }, [
+            el('p', { text: BAD_TOKEN_MSG }),
+            el('button', { class: 'btn btn--primary', style: { marginTop: '10px' }, text: '⚙️ 重新設定 Token', onclick: () => { handle.close(); openGithubSettings(); } }),
+          ]));
+          return;
+        }
         // 設定的路徑如果還沒建立（例如尚未上傳任何圖片到那個資料夾），第一次自動退回 Repo 最上層，而不是直接卡在錯誤畫面
         if (!triedRootFallback && currentPath) {
           triedRootFallback = true;
