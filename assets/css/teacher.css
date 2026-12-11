@@ -147,16 +147,24 @@ body.no-avatar-frame .avatar-card.is-absent .avatar-card__face {
 /* ---------- 個人資料視窗（點單一學生頭像跳出） ---------- */
 /* 左右兩欄：左邊是寵物大圖與學生資料（捲動時固定不動），右邊是橫排分頁與內容 */
 .profile-split { display: grid; grid-template-columns: minmax(260px, 31%) minmax(0, 1fr); gap: 20px; align-items: start; }
-.profile-head { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; position: sticky; top: 0; }
-.profile-head .pet-face { width: 100% !important; height: min(380px, 39vh) !important; object-fit: contain; }
+.profile-head { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; position: sticky; top: 0; }
+.profile-head .pet-face { width: 100% !important; height: min(380px, 36.5vh) !important; object-fit: contain; }
 .profile-head .pet-face--emoji { font-size: min(220px, 30vh) !important; }
 .profile-head__info { width: 100%; }
 .profile-head__name { font-size: 30px; font-weight: 900; }
 .profile-head__pet { font-size: 18px; }
+.profile-head__tags { margin-top: 4px; }
+.profile-head__tagrow { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.rarity-tag, .job-tag { padding: 3px 12px; border-radius: 999px; font-size: 16px; font-weight: 800; background: #eef3f0; color: var(--ink-soft); }
+.rarity-tag--rare { background: #ece5fb; color: #5b36a8; }
+.rarity-tag--legendary { background: var(--gold-soft); color: #8a6512; }
+.job-tag { background: var(--green-soft); color: var(--brand); }
+.job-tag.is-ready { background: #ffe3d3; color: #a8430f; }
+.profile-head__hint { font-size: 15px; color: var(--ink-mute); margin-top: 2px; }
 .profile-head__stats .pill { font-size: 16px; }
-.profile-head__stats { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
-.profile-head__bar { margin-top: 10px; }
-.profile-head__next { font-size: 16px; color: var(--ink-mute); margin-top: 4px; }
+.profile-head__stats { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.profile-head__bar { margin-top: 6px; }
+.profile-head__next { font-size: 16px; color: var(--ink-mute); margin-top: 2px; }
 .profile-main { min-width: 0; }
 .profile-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .profile-nav__item {

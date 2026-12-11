@@ -774,6 +774,38 @@
   }
 
   /* ================= 個人學生檔案（點單一學生頭像跳出） ================= */
+  /* 學生檔案左欄：寵物的稀有度與職業（就是 V4 之後選的身分路線）。還沒選時順便提示幾級可以選、有哪些可選。 */
+  function profilePetTags(st, pet, level) {
+    const rarityId = pet.rarity || 'common';
+    const rarity = (S.get().petRarities || []).find((r) => r.id === rarityId) || { name: rarityId };
+    const branch = M.stageLevelsForPet(pet)[M.PATH_BRANCH_STAGE_INDEX];
+    const paths = M.allowedPathsForPet(pet);
+    const chosen = paths.find((p) => p.id === st.petPathId);
+    const title = (p) => M.petPathName(pet, p.id).split('：')[0];
+    const skill = chosen ? M.petPathName(pet, chosen.id).split('：').slice(1).join('：') : '';
+    let job = '尚未選擇';
+    let hint = '';
+    let ready = false;
+    if (chosen) {
+      job = title(chosen);
+      hint = skill;
+    } else if (branch && paths.length) {
+      const options = paths.map(title).join('／');
+      ready = level >= (branch.minLevel || 1);
+      if (ready) job = '可以選了！';
+      hint = ready
+        ? '請學生到學生頁面選擇：' + options
+        : 'Lv.' + (branch.minLevel || 1) + ' 可選：' + options;
+    }
+    return el('div', { class: 'profile-head__tags' }, [
+      el('div', { class: 'profile-head__tagrow' }, [
+        el('span', { class: 'rarity-tag rarity-tag--' + rarityId, text: '💎 稀有度：' + rarity.name }),
+        el('span', { class: 'job-tag' + (ready ? ' is-ready' : ''), text: '🎖️ 職業：' + job }),
+      ]),
+      hint ? el('div', { class: 'profile-head__hint', text: hint }) : null,
+    ]);
+  }
+
   function openStudentProfile(studentId) {
     let tab = 'points';
     const headEl = el('div', {});
@@ -799,6 +831,7 @@
         el('div', { class: 'profile-head__info' }, [
           el('div', { class: 'profile-head__name', text: U.pad2(st.no) + ' ' + st.name }),
           el('div', { class: 'muted profile-head__pet', text: (st.petName || pet.name) + ' · Lv.' + lv.level }),
+          profilePetTags(st, pet, lv.level),
           el('div', { class: 'profile-head__stats' }, [
             el('span', { class: 'pill pill--gold', text: '⭐ ' + st.points + ' 點' }),
             el('span', { class: 'pill', text: '🪙 ' + st.coins + ' 金幣' }),
@@ -922,7 +955,7 @@
                   ? el('span', { class: 'pill', text: '✅ ' + M.petPathName(pet, p.id) })
                   : el('button', {
                       class: 'btn btn--ghost btn--sm', text: '🎁 贈送「' + M.petPathName(pet, p.id) + '」',
-                      onclick: () => { S.giftPetPath(studentId, p.id); U.toast('已贈送「' + M.petPathName(pet, p.id) + '」路線給 ' + st.name); paintContent(); },
+                      onclick: () => { S.giftPetPath(studentId, p.id); U.toast('已贈送「' + M.petPathName(pet, p.id) + '」路線給 ' + st.name); refresh(); },
                     });
               })),
           ]),
