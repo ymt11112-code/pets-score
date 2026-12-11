@@ -902,3 +902,30 @@ button.roster-card:hover { border-color: var(--green); background: #fff; transfo
 .job-prompt__option { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 200px; padding: 12px; border: 2px solid var(--line); border-radius: 18px; background: var(--bg-soft); font-size: 17px; font-weight: 800; }
 .job-prompt__option:hover { border-color: var(--green); background: var(--green-soft); }
 .job-prompt__done { margin-top: 8px; font-size: 20px; font-weight: 800; color: var(--brand); }
+
+/* 寵物造型九宮格：圖片高度跟著螢幕算，一個畫面剛好看得到三排九張 */
+.modal--wide:has(.pet-grid-editor) { width: min(1100px, 100%); max-height: calc(100vh - 40px); }
+.modal:has(.pet-grid-editor) .modal__head { padding: 10px 22px 6px; }
+.modal:has(.pet-grid-editor) .modal__body { padding-bottom: 12px; }
+.pet-grid-editor { gap: 8px; }
+.pet-grid-editor__bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.pet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pet-grid > :last-child:nth-child(3n+1) { grid-column: 2; }
+.pet-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.pet-cell__img { width: 100%; height: clamp(130px, calc((100vh - 170px) / 3 - 10px), 320px); object-fit: contain; }
+.pet-cell__img--empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--ink-mute); }
+.pet-cell__img--empty span { font-size: 56px; }
+.pet-cell__label { position: absolute; top: 8px; left: 10px; display: flex; flex-direction: column; text-align: left; line-height: 1.35; }
+.pet-cell__label b { font-size: 24px; font-weight: 900; color: var(--brand); }
+.pet-cell__label span { font-size: 16px; font-weight: 800; }
+.pet-cell__label small { font-size: 13px; color: var(--ink-mute); }
+.pet-cell__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-bottom: 4px; }
+.pet-cell__url { width: 100%; }
+.pet-grid-editor:not(.is-editing) .pet-grid-editor__only,
+.pet-grid-editor:not(.is-editing) .pet-cell__actions,
+.pet-grid-editor:not(.is-editing) .pet-cell__url { display: none; }
+@media (max-width: 640px) {
+  .pet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pet-grid > :last-child:nth-child(3n+1) { grid-column: auto; }
+  .pet-cell__img { height: 150px; }
+}

@@ -2223,24 +2223,28 @@
     });
   }
 
-  function petImageRow(pet, t, idx, images, save, paint) {
+  /* 造型九宮格的一格：大圖＋左上角的階段名稱。換圖按鈕只在按了「編輯」之後出現。 */
+  function petImageCell(pet, t, idx, images, save, paint, shared) {
     const img = images[idx] || '';
-    const preview = img
-      ? el('img', { src: img, style: { width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover', background: 'var(--bg-soft)', flex: '0 0 auto' } })
-      : el('span', { style: { fontSize: '26px', width: '48px', textAlign: 'center', flex: '0 0 auto' }, text: pet.emoji });
-    return el('div', { class: 'rule-edit', style: { alignItems: 'flex-start' } }, [
-      preview,
-      el('div', { class: 'grow stack', style: { gap: '6px' } }, [
-        el('div', { style: { fontWeight: 800, fontSize: '13.5px' }, text: 'Lv.' + t.minLevel + (t.name ? '・' + t.name : '') }),
-        el('div', { class: 'row', style: { gap: '6px' } }, [
-          el('input', {
-            class: 'input grow', value: img, placeholder: 'https://… 或 assets/img/pets/xxx.png',
-            onchange: (e) => { images[idx] = e.target.value.trim(); save(); paint(); },
-          }),
-          uploadButton(pet, t, idx, images, save, paint),
-          pickButton(idx, images, save, paint),
-        ]),
+    const urlInput = el('input', {
+      class: 'input pet-cell__url hide', value: img, placeholder: 'https://… 或 assets/img/pets/xxx.png',
+      onchange: (e) => { images[idx] = e.target.value.trim(); save(); paint(); },
+    });
+    return el('figure', { class: 'pet-cell', 'data-stage': String(idx + 1) }, [
+      img
+        ? el('img', { class: 'pet-cell__img', src: img, alt: pet.name + ' V' + (idx + 1) })
+        : el('div', { class: 'pet-cell__img pet-cell__img--empty' }, [el('span', { text: pet.emoji }), el('small', { text: '還沒有圖片' })]),
+      el('figcaption', { class: 'pet-cell__label' }, [
+        el('b', { text: 'V' + (idx + 1) }),
+        el('span', { text: t.name || '' }),
+        el('small', { text: 'Lv.' + t.minLevel + (shared ? '・共用' : '') }),
       ]),
+      el('div', { class: 'pet-cell__actions' }, [
+        uploadButton(pet, t, idx, images, save, paint),
+        pickButton(idx, images, save, paint),
+        el('button', { class: 'btn btn--ghost btn--sm', text: '🔗 網址', title: '直接貼上或查看圖片網址', onclick: () => { urlInput.classList.toggle('hide'); } }),
+      ]),
+      urlInput,
     ]);
   }
 
@@ -2263,10 +2267,9 @@
       pathImagesMap[p.id] = arr;
     });
 
-    const sharedListEl = el('div', { class: 'stack' });
+    const gridEl = el('div', { class: 'pet-grid' });
     const pathTabsEl = el('div', { class: 'tag-toggle' });
     const pathNameEl = el('div', {});
-    const pathListEl = el('div', { class: 'stack' });
 
     function paintPathNameField() {
       pathNameEl.innerHTML = '';
@@ -2305,35 +2308,20 @@
       ]));
     }
 
-    function paintShared() {
-      sharedListEl.innerHTML = '';
-      if (!levels.length) {
-        sharedListEl.appendChild(el('div', { class: 'empty', style: { padding: '10px 0' }, text: '還沒有設定任何等級門檻，請先到上面「寵物等級門檻」新增。' }));
-        return;
-      }
-      levels.forEach((t, idx) => {
-        if (idx >= branchIdx) return;
-        sharedListEl.appendChild(petImageRow(pet, t, idx, images, saveShared, paintShared));
-      });
-    }
-
     function paintPathTabs() {
       pathTabsEl.innerHTML = '';
       paths.forEach((p) => {
         pathTabsEl.appendChild(el('button', {
           class: p.id === activePathId ? 'is-on' : '',
           text: M.petPathName(pet, p.id),
-          onclick: () => { activePathId = p.id; paintPathTabs(); paintPathNameField(); paintPathRows(); },
+          onclick: () => { activePathId = p.id; paintPathTabs(); paintPathNameField(); paintGrid(); },
         }));
       });
     }
 
-    function paintPathRows() {
-      pathListEl.innerHTML = '';
-      if (levels.length <= branchIdx) {
-        pathListEl.appendChild(el('div', { class: 'empty', style: { padding: '10px 0' }, text: '目前的等級門檻還沒有 V4 以上的階段，請先到上面「寵物等級門檻」新增。' }));
-        return;
-      }
+    /* 整個成長系列排在同一個九宮格：V1–V3 是共用造型，V4 起顯示目前選到的路線。 */
+    function paintGrid() {
+      gridEl.innerHTML = '';
       const pathId = activePathId; // 鎖定這次畫面對應的路線，避免上傳圖片途中切分頁造成寫錯路線
       const arr = pathImagesMap[pathId];
       function savePath() {
@@ -2344,33 +2332,38 @@
         });
       }
       levels.forEach((t, idx) => {
-        if (idx < branchIdx) return;
-        pathListEl.appendChild(petImageRow(pet, t, idx, arr, savePath, paintPathRows));
+        if (idx < branchIdx) gridEl.appendChild(petImageCell(pet, t, idx, images, saveShared, paintGrid, true));
+        else if (arr) gridEl.appendChild(petImageCell(pet, t, idx, arr, savePath, paintGrid, false));
       });
     }
 
-    paintShared();
     paintPathTabs();
     paintPathNameField();
-    paintPathRows();
+    paintGrid();
 
-    U.modal({
-      title: '管理「' + pet.name + '」的造型圖片',
-      wide: true,
-      body: el('div', { class: 'stack' }, [
-        el('div', { class: 'row', style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' } }, [
-          el('p', { class: 'card__sub', style: { margin: 0, flex: '1 1 260px' }, text: '等級門檻是依「' + (((S.get().petRarities || []).find((r) => r.id === (pet.rarity || 'common')) || {}).name || pet.rarity || '普通') + '」這個稀有度分級共用的，要調整請到上面「寵物等級門檻」；這裡只設定這隻寵物在各階段要換上的圖片。' }),
-          el('button', { class: 'btn btn--ghost btn--sm', text: '⚙️ GitHub 上傳設定', onclick: () => openGithubSettings() }),
-        ]),
-        el('p', { class: 'field__label', text: 'V1–V' + branchIdx + '（共用，不分路線）' }),
-        sharedListEl,
-        el('p', { class: 'field__label', style: { marginTop: '6px' }, text: 'V' + (branchIdx + 1) + '–V' + levels.length + '（依身分路線分開設定，先選路線再設定圖片）' }),
-        pathTabsEl,
-        pathNameEl,
-        pathListEl,
-      ]),
-      actions: [{ label: '完成', kind: 'primary' }],
+    const editBtn = el('button', {
+      class: 'btn btn--ghost btn--sm pet-grid-editor__edit', text: '✏️ 編輯圖片與名稱',
+      onclick: () => {
+        const on = editor.classList.toggle('is-editing');
+        editBtn.textContent = on ? '✔️ 結束編輯' : '✏️ 編輯圖片與名稱';
+      },
     });
+    const editor = el('div', { class: 'stack pet-grid-editor' }, [
+      el('div', { class: 'pet-grid-editor__bar' }, [
+        pathTabsEl,
+        el('div', { class: 'row', style: { gap: '6px' } }, [
+          el('button', { class: 'btn btn--ghost btn--sm pet-grid-editor__only', text: '⚙️ GitHub 上傳設定', onclick: () => openGithubSettings() }),
+          editBtn,
+        ]),
+      ]),
+      levels.length ? gridEl : el('div', { class: 'empty', style: { padding: '10px 0' }, text: '還沒有設定任何等級門檻，請先到上面「寵物等級門檻」新增。' }),
+      el('div', { class: 'stack pet-grid-editor__only' }, [
+        paths.length ? pathNameEl : null,
+        el('p', { class: 'card__sub', style: { margin: 0 }, text: '等級門檻是依「' + (((S.get().petRarities || []).find((r) => r.id === (pet.rarity || 'common')) || {}).name || pet.rarity || '普通') + '」這個稀有度分級共用的，要調整請到上面「寵物等級門檻」；這裡只設定這隻寵物在各階段要換上的圖片。' }),
+      ]),
+    ]);
+
+    U.modal({ title: '「' + pet.name + '」的成長圖鑑', wide: true, body: editor });
   }
 
   function uploadButton(pet, stageLevel, idx, images, save, paint) {
