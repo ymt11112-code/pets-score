@@ -81,6 +81,36 @@
     unseen.forEach(e=>{const rule=s.rules.find(r=>r.id===e.ruleId);window.desktopWidget.notifyAward({names:e.studentIds.map(nameOf),label:e.label||'',points:e.points||0,xp:e.xp||0,coins:e.coins||0,icon:rule?rule.icon:'⭐',at:e.ts});});
   }
 
+  /* 有學生剛升到可以選職業的等級：展開小工具直接提示，可當場幫學生選。 */
+  const observeJobs = window.PetJobAlerts.create();
+  let jobIds = [];
+  function checkForJobAlerts(s) {
+    const fresh = observeJobs(s, S.getConfig());
+    if (!fresh.length) return;
+    fresh.forEach(id => { if (jobIds.indexOf(id) < 0) jobIds.push(id); });
+    collapsed = false;
+  }
+  function jobPanel() {
+    const waiting = jobIds.map(id => ({ st: S.student(id), x: window.PetJobAlerts.info(S.student(id)) })).filter(w => w.x && w.x.waiting);
+    jobIds = waiting.map(w => w.st.id);
+    if (!waiting.length) return null;
+    return el('div', { class: 'dw-job' }, [
+      el('b', { text: '🌟 可以選職業了！' }),
+      el('div', { class: 'dw-job__list' }, waiting.map(({ st, x }) => el('div', { class: 'dw-job__student' }, [
+        el('span', { text: st.name + '（' + (st.petName || x.pet.name) + ' Lv.' + x.level + '）' }),
+        el('div', { class: 'dw-job__options' }, x.paths.map(p => {
+          const title = M.petPathName(x.pet, p.id).split('：')[0];
+          return el('button', { class: 'dw-btn', title: M.petPathName(x.pet, p.id), text: title, onclick: () => {
+            if (!window.confirm('讓 ' + st.name + ' 選「' + title + '」？\n第一次選免費，之後換職業要花金幣。')) return;
+            const r = S.choosePetPath(st.id, p.id);
+            U.toast(r.ok ? '🎉 ' + st.name + ' 成為「' + title + '」' : r.msg, r.ok ? 'ok' : 'warn');
+          } });
+        })),
+      ]))),
+      el('button', { class: 'btn btn--ghost', text: '稍後再選', onclick: () => { jobIds = []; paint(); } }),
+    ]);
+  }
+
   function isVertical() { return dockSide === 'left' || dockSide === 'right'; }
 
   function reportSize(wrapEl) {
@@ -330,6 +360,7 @@
 
     const nodes = [
       el('div', { class: 'dw-syncline' }, [syncDot(), el('span', { class: 'dw-syncline__msg', text: S.getSync().message || '' })]),
+      jobPanel(),
       classroomToolButtons(),
       subjectRow(s),
       bar,
@@ -344,6 +375,7 @@
   function paint() {
     if (pawGesture) return;
     checkForNewLedgerEntries(S.get());
+    checkForJobAlerts(S.get());
     // 同步與貼邊事件不重建腳掌，避免中斷焦點或連續操作。
     if (collapsed && root.querySelector('.dw-collapsed')) return;
     root.innerHTML = '';
@@ -444,6 +476,7 @@
 
   S.init().then(() => {
     checkForNewLedgerEntries(S.get());
+    checkForJobAlerts(S.get());
     const syncEbookCloud=()=>window.desktopWidget.configureEbookCloud(S.getConfig()).catch(()=>{});
     syncEbookCloud();document.addEventListener('petsync',syncEbookCloud);
     document.addEventListener('petsync',()=>{if(S.get())paint();});

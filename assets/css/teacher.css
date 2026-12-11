@@ -891,3 +891,14 @@ button.roster-card:hover { border-color: var(--green); background: #fff; transfo
 .sync-side__list { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; }
 .sync-side .btn { margin-top: auto; font-size: 17px; justify-content: center; }
 @media (max-width: 640px) { .sync-compare { grid-template-columns: 1fr; } }
+
+/* 「可以選職業了」提示 */
+.job-prompt { display: flex; flex-direction: column; gap: 16px; }
+.job-prompt__student { text-align: center; }
+.job-prompt__student + .job-prompt__student { border-top: 1px solid var(--line); padding-top: 16px; }
+.job-prompt__name { font-size: 30px; font-weight: 900; }
+.job-prompt__sub { font-size: 18px; color: var(--ink-soft); }
+.job-prompt__options { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; }
+.job-prompt__option { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 200px; padding: 12px; border: 2px solid var(--line); border-radius: 18px; background: var(--bg-soft); font-size: 17px; font-weight: 800; }
+.job-prompt__option:hover { border-color: var(--green); background: var(--green-soft); }
+.job-prompt__done { margin-top: 8px; font-size: 20px; font-weight: 800; color: var(--brand); }

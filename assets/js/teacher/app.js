@@ -977,9 +977,11 @@
     paintNav();
     paintContent();
 
+    const unsubscribeHead = S.subscribe(paintHead);
     const modalHandle = U.modal({
       title: '學生檔案',
       wide: true,
+      onClose: unsubscribeHead,
       body: el('div', { class: 'profile-split' }, [headEl, el('div', { class: 'profile-main' }, [navEl, contentEl])]),
       actions: [{ label: '關閉' }],
     });
