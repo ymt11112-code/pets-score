@@ -283,7 +283,31 @@
       ].map(([kind, image, label]) => el('button', { class: 'dw-class-tool', title: label, 'aria-label': label, onclick: () => window.desktopWidget.openTool(kind) }, [el('span', { text: image }), el('span', { text: label })])));
   }
 
+  /* 雲端和小工具的資料不一樣：先停下來讓老師選，避免舊資料蓋掉新資料 */
+  function conflictPanel(info) {
+    const line = (name, x) => el('div', { class: 'dw-conflict__side' }, [
+      el('b', { text: name }),
+      el('span', { text: x.records + ' 筆紀錄／全班 ' + x.points + ' 點' }),
+      el('span', { text: '最新 ' + (x.latestAt ? U.fmtDateTime(x.latestAt) : '—') + (x.only ? '（獨有 ' + x.only + ' 筆）' : '') }),
+    ]);
+    const choose = (choice, ask) => () => {
+      if (ask && !window.confirm(ask)) return;
+      S.resolveConflict(choice)
+        .then(() => { U.toast(choice === 'cloud' ? '已載入雲端' : '已覆蓋雲端'); paint(); })
+        .catch((e) => U.toast(e.message, 'error'));
+    };
+    return el('div', { class: 'dw-conflict' }, [
+      el('b', { text: '⚠️ 雲端和這裡的資料不一樣' }),
+      line('☁️ 雲端', info.cloud),
+      line('💻 小工具', info.local),
+      el('button', { class: 'btn btn--primary', text: '載入雲端資料', onclick: choose('cloud') }),
+      el('button', { class: 'btn btn--ghost', text: '用小工具覆蓋雲端', onclick: choose('local', '確定要用小工具的資料覆蓋雲端？只有雲端才有的紀錄會消失。') }),
+    ]);
+  }
+
   function mainBody(s) {
+    const conflict = S.getConflict();
+    if (conflict) return [conflictPanel(conflict)];
     const bar = el('div', { class: 'dw-bar' }, [
       el('div', { class: 'dw-btnrow' }, [
         el('span', { class: 'dw-pill', text: '已選 ' + selected.size + ' 位' }),
@@ -423,6 +447,7 @@
     setInterval(() => S.rollDailyTasks(), 60000);
     S.subscribe(paint);
     S.subscribe(() => window.desktopWidget && window.desktopWidget.publishToolState(toolSnapshot()));
+    S.onConflict(() => { collapsed = false; paint(); });
     Promise.all([initDock(), initSelection()]).then(paint);
   });
 })();

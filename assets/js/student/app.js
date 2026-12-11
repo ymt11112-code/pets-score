@@ -1217,7 +1217,7 @@
     const text = $('#syncText');
     function paint(s) {
       chip.className = 'sync-chip is-' + s.state;
-      text.textContent = s.state === 'ok' ? '雲端同步中' : s.state === 'error' ? '同步失敗' : s.state === 'syncing' ? '同步中…' : '本機模式';
+      text.textContent = s.state === 'ok' ? '雲端同步中' : s.state === 'error' ? '同步失敗' : s.state === 'syncing' ? '同步中…' : s.state === 'conflict' ? '⚠️ 資料需更新' : '本機模式';
       chip.title = s.message || '';
     }
     paint(S.getSync());
@@ -1251,6 +1251,14 @@
     S.subscribe(render);
     bindSync();
     render();
+    S.onConflict(() => U.modal({
+      title: '資料需要更新',
+      body: el('p', { text: '這台裝置的資料和雲端不一樣。載入最新資料後，剛剛的操作請再做一次。如果這是老師的電腦，請按「稍後」，到老師後台選擇要保留哪一份。' }),
+      actions: [
+        { label: '稍後' },
+        { label: '載入最新資料', kind: 'primary', onClick: () => { S.resolveConflict('cloud').then(() => U.toast('已更新為最新資料')).catch((e) => U.toast(e.message, 'error')); } },
+      ],
+    }));
     if (!meId) setTimeout(openIdentityPicker, 500);
   });
 })();

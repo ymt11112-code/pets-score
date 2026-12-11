@@ -4153,11 +4153,11 @@
                 if (!/^https:\/\/script\.google\.com\//.test(url)) return U.toast('請貼上 Apps Script 的 /exec 網址', 'warn');
                 U.toast('連線中…');
                 S.connectSheet(url, keyInput.value.trim())
-                  .then(() => { U.toast('已連線 Google Sheets'); render(); })
+                  .then(() => { if (!S.getConflict()) U.toast('已連線 Google Sheets'); render(); })
                   .catch((err) => U.toast(err.message, 'error'));
               } }),
-              el('button', { class: 'btn btn--ghost', text: '⬆ 立即上傳', onclick: () => S.pushRemote().then(() => U.toast('已上傳')).catch((e) => U.toast(e.message, 'error')) }),
-              el('button', { class: 'btn btn--ghost', text: '⬇ 立即下載', onclick: () => S.pullRemote().then(() => { U.toast('已下載'); render(); }).catch((e) => U.toast(e.message, 'error')) }),
+              el('button', { class: 'btn btn--ghost', text: '🔄 立即同步', onclick: () => S.pullRemote().then(() => { if (!S.getConflict()) U.toast('已同步'); else window.PetSyncConflict.open(); render(); }).catch((e) => U.toast(e.message, 'error')) }),
+              el('button', { class: 'btn btn--ghost', text: '⚖️ 比對雲端，選擇載入或覆蓋', 'data-sync-review': '', onclick: () => S.reviewCloud().then((differs) => { if (!differs) U.toast('這台和雲端的資料一致'); }).catch((e) => U.toast(e.message, 'error')) }),
               el('button', { class: 'btn btn--ghost', text: '💻 改回本機模式', onclick: () => { S.useLocal(); U.toast('已切換為本機模式'); render(); } }),
             ]),
             el('div', { class: 'card card--flat', style: { background: 'var(--bg-soft)' } }, [
@@ -4172,6 +4172,7 @@
             ]),
           ]),
         ]),
+        card('被覆蓋前的自動備份', '兩邊資料不一樣、您選擇保留其中一份時，另一份會存在這台電腦（最多 3 份）。', [window.PetSyncConflict.backupList()]),
         card('備份與還原', '匯出的 JSON 可以存到雲端硬碟，換電腦時再匯入；清空點數或完全重設請到「班級設定」頁。', [
           el('div', { class: 'row', style: { gap: '10px', flexWrap: 'wrap' } }, [
             el('button', { class: 'btn btn--primary', text: '⬇ 匯出 JSON 備份', onclick: () => {
@@ -4439,7 +4440,7 @@
     const text = $('#syncText');
     function paint(s) {
       chip.className = 'sync-chip is-' + s.state;
-      text.textContent = s.state === 'ok' ? '雲端同步中' : s.state === 'error' ? '同步失敗' : s.state === 'syncing' ? '同步中…' : '本機模式';
+      text.textContent = s.state === 'ok' ? '雲端同步中' : s.state === 'error' ? '同步失敗' : s.state === 'syncing' ? '同步中…' : s.state === 'conflict' ? '⚠️ 請確認資料' : '本機模式';
       chip.title = s.message || '';
     }
     paint(S.getSync());
@@ -4668,5 +4669,6 @@
     bindSync();
     render();
     renderFloatWidget();
+    window.PetSyncConflict.init();
   });
 })();

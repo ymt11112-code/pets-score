@@ -8,6 +8,9 @@
 
   const LS_STATE = 'classpet.state.v1';
   const LS_CONF = 'classpet.config.v1';
+  const LS_SYNC = 'classpet.sync.v1';       // 這台裝置上次跟雲端對齊到哪一版
+  const LS_BACKUP = 'classpet.backup.v1';   // 被覆蓋掉的資料，最多留 3 份
+  const LS_PRISTINE = 'classpet.pristine';  // '1'＝還是內建示範資料，老師沒動過
 
   let state = null;
   let config = {
@@ -17,7 +20,12 @@
   const listeners = [];
   let pollTimer = null;
   let saveTimer = null;
-  let remoteWrites = 0;
+  let running = null;          // 進行中的同步（一次只跑一個）
+  let conflict = null;         // { cloud, at }：兩邊資料分岔，等老師決定
+  let conflictHandler = null;
+  let verifiedAt = 0;          // 最後一次確認「本機＝雲端最新」的時間
+  let adoptedSeen = Date.now();
+  let metaMemory = null;
   let syncStatus = { state: 'idle', message: '本機模式', at: 0 };
 
   /* ---------- 安全的 localStorage ---------- */
@@ -154,55 +162,191 @@
       });
   }
 
-  function pullRemote(silent) {
-    if (config.mode !== 'sheet' || saveTimer || remoteWrites) return Promise.resolve(state);
-    const requestedVersion = state && state.updatedAt;
-    if (!silent) setSync('syncing', '正在從 Google Sheets 讀取…');
-    return sheetCall('load')
-      .then((res) => {
-        if (saveTimer || remoteWrites || (state && state.updatedAt) !== requestedVersion) return state;
-        if (res.state && res.state.students) {
-          const incoming = res.state;
-          if (!state || (incoming.updatedAt || 0) >= (state.updatedAt || 0)) {
-            state = migrate(incoming);
-            persistLocal();
-            emit();
-          }
-        } else if (state) {
-          // 雲端還沒資料，把本機資料推上去
-          return pushRemote(true);
-        }
-        setSync('ok', '已與 Google Sheets 同步 · ' + U.fmtClock(Date.now()));
-        return state;
-      })
-      .catch((err) => {
-        setSync('error', err.message);
-        throw err;
-      });
+  /* ---------- 同步：避免舊資料蓋掉新資料 ----------
+     每台裝置記住「上次對齊的雲端版本」(base)。每次同步都先讀雲端再決定：
+       雲端還停在 base           → 這台有新操作，上傳
+       雲端變了、這台沒新操作     → 載入雲端
+       雲端變了、這台也有新操作   → 停止同步，請老師選（另一份會備份）
+     updatedAt 是版本識別；syncSeq 每次修改 +1，雲端的序號變小代表被舊資料蓋過。 */
+  const syncKey = () => (config.sheetUrl || '') + '|' + (config.classKey || 'default');
+  const blankMeta = () => ({ key: syncKey(), base: null, seq: 0, dirty: false, sent: [], adoptedAt: 0 });
+
+  function readMeta() {
+    let m = null;
+    try { m = JSON.parse(lsGet(LS_SYNC)); } catch (e) { /* 當作沒有紀錄 */ }
+    m = m || metaMemory;
+    return m && m.key === syncKey() ? Object.assign(blankMeta(), m) : blankMeta();
+  }
+  function writeMeta(patch) {
+    metaMemory = Object.assign(readMeta(), patch);
+    lsSet(LS_SYNC, JSON.stringify(metaMemory));
   }
 
-  function pushRemote(silent) {
-    if (config.mode !== 'sheet') return Promise.resolve(state);
-    if (!silent) setSync('syncing', '正在儲存到 Google Sheets…');
-    remoteWrites++;
-    return sheetCall('save', { state })
+  const isPristine = () => lsGet(LS_PRISTINE) === '1';
+  function clearPristine() { if (isPristine()) lsSet(LS_PRISTINE, '0'); }
+
+  function listBackups() {
+    try { const list = JSON.parse(lsGet(LS_BACKUP)); return Array.isArray(list) ? list : []; } catch (e) { return []; }
+  }
+  function saveBackup(data, label) {
+    const next = [{ at: Date.now(), label, state: data }].concat(listBackups()).slice(0, 3);
+    /* 空間不夠時少留幾份舊的 */
+    for (let n = next.length; n > 0; n--) if (lsSet(LS_BACKUP, JSON.stringify(next.slice(0, n)))) return;
+  }
+
+  const cloudState = (res) => (res && res.state && res.state.students ? res.state : null);
+
+  function compare(cloud) {
+    const m = readMeta();
+    const rev = cloud.updatedAt || 0;
+    const mine = state.updatedAt || 0;
+    if (rev === mine) return 'same';
+    if (isPristine()) return 'cloud';
+    if (m.base === null) return rev > mine ? 'cloud' : 'ask';  // 第一次用這個版本，沒有紀錄可比
+    if (rev === m.base || (rev > m.base && m.sent.indexOf(rev) >= 0)) return 'upload';
+    if (!m.dirty && rev > m.base && (cloud.syncSeq || 0) >= m.seq) return 'cloud';
+    return 'ask';
+  }
+
+  function adopt(cloud) {
+    const rev = cloud.updatedAt || 0;
+    state = migrate(cloud);
+    state.updatedAt = rev;
+    persistLocal();
+    clearPristine();
+    adoptedSeen = Date.now();
+    writeMeta({ base: rev, seq: cloud.syncSeq || 0, dirty: false, adoptedAt: adoptedSeen });
+    emit();
+  }
+
+  function upload() {
+    const rev = state.updatedAt || 0;
+    const seq = state.syncSeq || 0;
+    writeMeta({ sent: readMeta().sent.concat(rev).slice(-30) });
+    return sheetCall('save', { state }).then(() => {
+      writeMeta({ base: rev, seq, dirty: state.updatedAt === rev ? false : readMeta().dirty });
+    });
+  }
+
+  function raiseConflict(cloud) {
+    conflict = { cloud, at: Date.now() };
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    setSync('conflict', '雲端和這台的資料不一樣，請選擇要保留哪一份（同步暫停中）');
+    if (conflictHandler) conflictHandler();
+  }
+
+  function onConflict(fn) {
+    conflictHandler = fn;
+    if (conflict) fn();
+  }
+
+  function summarize(data, otherIds) {
+    const ledger = data.ledger || [];
+    const nameOf = (id) => ((data.students || []).find((x) => x.id === id) || {}).name || '？';
+    const only = ledger.filter((e) => !otherIds.has(e.id));
+    return {
+      className: (data.classInfo || {}).className || '',
+      updatedAt: data.updatedAt || 0,
+      records: ledger.length,
+      latestAt: ledger.reduce((max, e) => Math.max(max, e.ts || 0), 0),
+      points: (data.students || []).reduce((sum, x) => sum + (x.points || 0), 0),
+      only: only.length,
+      onlyList: only.slice(0, 4).map((e) => ({ ts: e.ts, label: e.label, points: e.points || 0, names: (e.studentIds || []).map(nameOf) })),
+    };
+  }
+
+  function getConflict() {
+    if (!conflict) return null;
+    const ids = (data) => new Set((data.ledger || []).map((e) => e.id));
+    return { local: summarize(state, ids(conflict.cloud)), cloud: summarize(conflict.cloud, ids(state)) };
+  }
+
+  /* choice：'cloud' 載入雲端；'local' 用這台覆蓋雲端 */
+  function resolveConflict(choice) {
+    return sheetCall('load').then((res) => {
+      const cloud = cloudState(res);
+      if (choice === 'cloud') {
+        if (!cloud) throw new Error('雲端目前沒有資料');
+        saveBackup(state, '這台的資料（載入雲端前）');
+        conflict = null;
+        adopt(cloud);
+        setSync('ok', '已載入雲端資料 · ' + U.fmtClock(Date.now()));
+        return state;
+      }
+      if (cloud) saveBackup(cloud, '雲端的資料（被覆蓋前）');
+      state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1, ((cloud && cloud.updatedAt) || 0) + 1);
+      state.syncSeq = Math.max(state.syncSeq || 0, (cloud && cloud.syncSeq) || 0) + 1;
+      persistLocal();
+      conflict = null;
+      adoptedSeen = Date.now();
+      writeMeta({ base: cloud ? cloud.updatedAt || 0 : null, dirty: true, adoptedAt: adoptedSeen });
+      return upload().then(() => {
+        setSync('ok', '已用這台的資料覆蓋雲端 · ' + U.fmtClock(Date.now()));
+        return state;
+      }).catch((err) => {
+        setSync('error', err.message + '（資料已暫存在這台裝置）');
+        throw err;
+      });
+    });
+  }
+
+  /* 老師手動比對：只要兩邊不同就讓老師選 */
+  function reviewCloud() {
+    if (config.mode !== 'sheet') return Promise.reject(new Error('目前是本機模式'));
+    return sheetCall('load').then((res) => {
+      const cloud = cloudState(res);
+      if (!cloud || (cloud.updatedAt || 0) === (state.updatedAt || 0)) return sync().then(() => false);
+      raiseConflict(cloud);
+      return true;
+    });
+  }
+
+  function sync(silent) {
+    if (config.mode !== 'sheet' || conflict) return Promise.resolve(state);
+    if (running) return running;
+    if (!silent) setSync('syncing', '正在與 Google Sheets 同步…');
+    const target = syncKey();
+    running = sheetCall('load')
+      .then((res) => {
+        if (config.mode !== 'sheet' || syncKey() !== target || conflict) return null;
+        const cloud = cloudState(res);
+        const action = cloud ? compare(cloud) : 'upload';
+        if (action === 'ask') return raiseConflict(cloud);
+        if (action === 'upload') return upload();
+        if (action === 'cloud') {
+          if (readMeta().base === null && !isPristine()) saveBackup(state, '這台的資料（載入雲端前）');
+          return adopt(cloud);
+        }
+        return writeMeta({ base: cloud.updatedAt || 0, seq: cloud.syncSeq || 0, dirty: false });
+      })
       .then(() => {
-        setSync('ok', '已儲存至 Google Sheets · ' + U.fmtClock(Date.now()));
+        running = null;
+        if (!conflict && config.mode === 'sheet') {
+          verifiedAt = Date.now();
+          setSync('ok', '已與 Google Sheets 同步 · ' + U.fmtClock(Date.now()));
+          if ((state.updatedAt || 0) !== readMeta().base) scheduleRemoteSave(); // 同步途中又有新操作
+        }
         return state;
       })
       .catch((err) => {
+        running = null;
         setSync('error', err.message + '（資料已暫存在這台裝置）');
         throw err;
-      }).finally(() => { remoteWrites--; });
+      });
+    return running;
   }
+
+  const pullRemote = (silent) => sync(silent);
+  const pushRemote = (silent) => sync(silent);
 
   function startPolling() {
     stopPolling();
     if (config.mode !== 'sheet') return;
     const sec = Math.max(4, Math.min(8, Number(config.pollSeconds) || 5));
     pollTimer = setInterval(() => {
-      if (document.hidden) return;
-      pullRemote(true).catch(() => {});
+      if (document.hidden || saveTimer) return;
+      sync(true).catch(() => {});
     }, sec * 1000);
   }
 
@@ -211,15 +355,26 @@
     pollTimer = null;
   }
 
+  /* 切回這個分頁／視窗時馬上讀一次雲端，避免在舊畫面上操作 */
+  function syncOnReturn() {
+    if (!document.hidden && state && config.mode === 'sheet' && !saveTimer) sync(true).catch(() => {});
+  }
+  if (document.addEventListener) document.addEventListener('visibilitychange', syncOnReturn);
+  global.addEventListener('focus', syncOnReturn);
+
   /* ---------- 儲存 ---------- */
   function persistLocal() {
-    lsSet(LS_STATE, JSON.stringify(state));
+    const text = JSON.stringify(state);
+    if (!lsSet(LS_STATE, text)) {
+      try { localStorage.removeItem(LS_BACKUP); } catch (e) { /* 忽略 */ }
+      lsSet(LS_STATE, text);
+    }
   }
 
   function scheduleRemoteSave() {
     if (config.mode !== 'sheet') return;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { saveTimer = null; pushRemote(true).catch(() => {}); }, 400);
+    saveTimer = setTimeout(() => { saveTimer = null; sync(true).catch(() => {}); }, 400);
   }
 
   /* 內建寵物的識別碼後來從英文品種名（corgi／cat）統一改成跟老師的編號對齊（01dog／02cat），
@@ -739,14 +894,15 @@
     loadConfig();
     const raw = lsGet(LS_STATE);
     if (raw) {
-      try { state = migrate(JSON.parse(raw)); } catch (e) { state = M.seedState(); }
+      try { state = migrate(JSON.parse(raw)); } catch (e) { state = M.seedState(); lsSet(LS_PRISTINE, '1'); }
     } else {
       state = M.seedState();
       persistLocal();
+      lsSet(LS_PRISTINE, '1');
     }
     if (config.mode === 'sheet' && config.sheetUrl) {
       startPolling();
-      return pullRemote(true).catch(() => state).then(() => state);
+      return sync(true).catch(() => state).then(() => state);
     }
     setSync('idle', '本機模式（資料存在這台裝置）');
     return Promise.resolve(state);
@@ -755,11 +911,19 @@
   /* 所有修改都走這裡：改記憶體 → 存本機 → 排程上傳 → 通知畫面 */
   function commit(mutator, opts) {
     const o = opts || {};
+    const prevRev = state.updatedAt || 0;
+    const prevSeq = state.syncSeq || 0;
     mutator(state);
     state.rules.forEach(r => Object.assign(r, M.ruleFields(r)));
     if (state.storyline) checkStorylineProgress(state);
-    state.updatedAt = Date.now();
+    state.updatedAt = Math.max(Date.now(), prevRev + 1); // 各電腦時鐘不準也保證只增不減
+    state.syncSeq = prevSeq + 1;
     persistLocal();
+    /* o.auto：系統自己做的修改（例如隔天重設任務），不算老師的新操作 */
+    if (!o.auto) {
+      clearPristine();
+      if (config.mode === 'sheet') writeMeta({ dirty: true });
+    }
     if (o.sync !== false) scheduleRemoteSave();
     if (o.silent !== true) emit();
     return state;
@@ -767,11 +931,23 @@
 
   // 同瀏覽器不同分頁收到新存檔時，更新畫面與加分提示，不再次上傳。
   global.addEventListener('storage', (event) => {
-    if (event.key !== LS_STATE || !event.newValue || !state || saveTimer || remoteWrites) return;
+    if (!state || !event.newValue) return;
     try {
-      const incoming = JSON.parse(event.newValue);
-      if (incoming.students && (incoming.updatedAt || 0) > (state.updatedAt || 0)) {
-        state = migrate(incoming); emit();
+      if (event.key === LS_STATE) {
+        const incoming = JSON.parse(event.newValue);
+        if (incoming.students && (incoming.updatedAt || 0) > (state.updatedAt || 0)) {
+          state = migrate(incoming); emit();
+        }
+      } else if (event.key === LS_SYNC) {
+        /* 另一個分頁載入了雲端資料（版本可能比較舊），這裡要跟著換 */
+        const m = JSON.parse(event.newValue);
+        if (m.key !== syncKey() || !(m.adoptedAt > adoptedSeen)) return;
+        adoptedSeen = m.adoptedAt;
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        state = migrate(JSON.parse(lsGet(LS_STATE)));
+        if (conflict) { conflict = null; setSync('ok', '已在另一個分頁處理完成'); }
+        emit();
       }
     } catch (e) { console.warn('忽略無效的分頁同步資料', e); }
   });
@@ -1053,6 +1229,8 @@
         const st = s.students.find((x) => x.id === id);
         if (!st) return;
         applyDelta(st, { points: -(e.points || 0), coins: -(e.coins || 0), xp: -(e.xp || 0) });
+        /* 回沖扣分只是把點數還回去，不算新賺到的累積點數。 */
+        if ((e.points || 0) < 0) st.totalPoints = Math.max(0, (st.totalPoints || 0) + e.points);
         if ((e.points || 0) > 0) {
           st.totalPoints = Math.max(0, (st.totalPoints || 0) - e.points);
           if (e.ruleId && st.ruleCount && st.ruleCount[e.ruleId]) st.ruleCount[e.ruleId] -= 1;
@@ -1070,6 +1248,12 @@
         }
       }
     });
+  }
+
+  /* 永久刪除一筆紀錄（按錯或測試用）：還沒撤銷的先回沖，再把紀錄整筆移除。 */
+  function deleteEntry(entryId) {
+    undoEntry(entryId); // 已經撤銷過的不會重複回沖
+    commit((s) => { s.ledger = s.ledger.filter((x) => x.id !== entryId); });
   }
 
   /* 編輯一筆既有紀錄（自動用差額補上或收回點數／XP／金幣） */
@@ -1713,21 +1897,24 @@
   }
 
   /* ---------- 雲端模式切換 ---------- */
-  function connectSheet(url, classKey) {
+  /* opts.preferCloud：呼叫端已經跟使用者確認過要改用雲端資料（手機配對） */
+  function connectSheet(url, classKey, opts) {
     saveConfig({ mode: 'sheet', sheetUrl: url.trim(), classKey: (classKey || 'default').trim() });
+    conflict = null;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    writeMeta(blankMeta());
     return sheetCall('load')
       .then((res) => {
-        if (res.state && res.state.students) {
-          state = migrate(res.state);
-          persistLocal();
-          emit();
-        } else {
-          return pushRemote(true);
-        }
+        const cloud = cloudState(res);
+        if (!cloud) return upload();
+        if (isPristine() || cloud.updatedAt === state.updatedAt) return adopt(cloud);
+        if (opts && opts.preferCloud) { saveBackup(state, '這台的資料（連接班級前）'); return adopt(cloud); }
+        return raiseConflict(cloud);
       })
       .then(() => {
         startPolling();
-        setSync('ok', '已連線 Google Sheets');
+        if (!conflict) { verifiedAt = Date.now(); setSync('ok', '已連線 Google Sheets'); }
         return true;
       })
       .catch((err) => {
@@ -1741,6 +1928,9 @@
   function useLocal() {
     saveConfig({ mode: 'local' });
     stopPolling();
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    conflict = null;
     setSync('idle', '本機模式（資料存在這台裝置）');
     emit();
   }
@@ -1752,7 +1942,7 @@
      收回已經發出去的 XP（不處理補扣，避免情況變複雜）。點數、XP、金幣都沒設定（0 或留空）的任務
      純粹是進度紀錄，不會產生點數紀錄。 */
   function setDailyTaskStudents(taskId, studentIds) {
-    rollDailyTasks();
+    rollDailyTasksNow();
     let taskPoints = 0;
     let taskCoins = 0;
     let toReward = [];
@@ -1815,13 +2005,21 @@
   function resetDailyTaskLists(s) {
     (s.dailyTasks || []).forEach((t) => { t.doneBy = []; t.done = 0; t.rewardedBy = []; t.bonusDone = false; });
   }
+  /* 定時呼叫的版本：雲端模式要先確認手上是最新資料才重設，
+     不然開著沒關的舊電腦會在半夜拿舊資料蓋掉雲端。 */
   function rollDailyTasks() {
+    if (!state || state.dailyTaskDate === U.todayKey()) return false;
+    if (config.mode !== 'sheet' || (!conflict && Date.now() - verifiedAt < 15000)) return rollDailyTasksNow();
+    if (!conflict) sync(true).then(() => { if (!conflict) rollDailyTasksNow(); }).catch(() => {});
+    return false;
+  }
+  function rollDailyTasksNow() {
     if (!state || !Array.isArray(state.dailyTasks)) return false;
     const today = U.todayKey();
     if (state.dailyTaskDate === today) return false;
     const auto = !(state.settings && state.settings.dailyTaskAutoReset === false);
     const hadDate = !!state.dailyTaskDate;
-    commit((s) => { if (auto && hadDate) resetDailyTaskLists(s); s.dailyTaskDate = today; });
+    commit((s) => { if (auto && hadDate) resetDailyTaskLists(s); s.dailyTaskDate = today; }, { auto: true });
     return auto && hadDate;
   }
   function resetDailyTasks() { commit((s) => { resetDailyTaskLists(s); s.dailyTaskDate = U.todayKey(); }); }
@@ -1830,7 +2028,7 @@
     init, subscribe, commit, get, getConfig, saveConfig, getSync,
     student, group, rule, activeLedger, todayPoints, yesterdayPoints, weeklyGain, groupPoints, weekStartTs,
     groupChestInfo, openGroupChest, drawGroupChestLottery,
-    subjects, subjectTotals, setCurrentSubject, saveSubjects, award, awardClass, undoEntry, editEntry, feedPet, unlockCosmetic, equipCosmetic, choosePet, choosePetPath, choosePetPathFor, giftPetPath, renamePetPath, redeem,
+    subjects, subjectTotals, setCurrentSubject, saveSubjects, award, awardClass, undoEntry, deleteEntry, editEntry, feedPet, unlockCosmetic, equipCosmetic, choosePet, choosePetPath, choosePetPathFor, giftPetPath, renamePetPath, redeem,
     avatarDisplayLevel, setAvatarStage, setAvatarStageFor,
     canCollectPets, adoptPet, drawPetGacha, drawFirstPet, firstDrawPool, switchMainPet, setDisplayPet, petPathClaimedCount, petInstances,
     sendMessage, studentMessages, unreadMessageCount, markMessagesRead, claimMessageReward,
@@ -1838,6 +2036,7 @@
     getGithubConfig, saveGithubConfig, githubUploadImage, githubListFiles,
     exportJson, importJson, resetAll,
     connectSheet, useLocal, pullRemote, pushRemote, sheetCall,
+    onConflict, getConflict, resolveConflict, reviewCloud, listBackups,
     storylineStars, storylineWeeklyGain, storylineCurrentIndex, storylineChapterActionProgress,
     storylineChapterParticipantIds, storylineChapterParticipantStats,
     activateStoryline, updateChapterConfig, setChapterTaskDone, revertChapterClear, grantChapterPathReward,
