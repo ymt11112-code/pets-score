@@ -5,6 +5,7 @@
 
   const U = global.PetUtil;
   const M = global.PetModel;
+  const L = global.PetActionLog;
 
   const LS_STATE = 'classpet.state.v1';
   const LS_CONF = 'classpet.config.v1';
@@ -26,6 +27,9 @@
   let verifiedAt = 0;          // 最後一次確認「本機＝雲端最新」的時間
   let adoptedSeen = Date.now();
   let metaMemory = null;
+  let pingTimer = null;
+  let blocked = false;         // 被另一台電腦中斷連線
+  let presence = { supported: null, devices: [], now: 0, at: 0 }; // supported=false：Apps Script 還沒更新
   let syncStatus = { state: 'idle', message: '本機模式', at: 0 };
 
   /* ---------- 安全的 localStorage ---------- */
@@ -145,7 +149,7 @@
   /* ---------- Google Sheets 介接 ---------- */
   function sheetCall(action, payload) {
     if (!config.sheetUrl) return Promise.reject(new Error('尚未設定 Google Sheets 網址'));
-    const body = JSON.stringify(Object.assign({ action, classKey: config.classKey || 'default' }, payload || {}));
+    const body = JSON.stringify(Object.assign({ action, classKey: config.classKey || 'default', deviceId: L.device().id }, payload || {}));
     // text/plain 可避開 Apps Script 的 CORS preflight
     return fetch(config.sheetUrl, {
       method: 'POST',
@@ -157,6 +161,7 @@
       .then((txt) => {
         let json;
         try { json = JSON.parse(txt); } catch (e) { throw new Error('回應格式不正確，請確認 Apps Script 已部署為「網頁應用程式」'); }
+        if (json.blocked && !json.ok) setBlocked(true);
         if (!json.ok) throw new Error(json.error || '雲端操作失敗');
         return json;
       });
@@ -266,15 +271,23 @@
   function resolveConflict(choice) {
     return sheetCall('load').then((res) => {
       const cloud = cloudState(res);
+      const ids = (data) => new Set(((data && data.ledger) || []).map((e) => e.id));
+      const dropped = (from, keep) => { const k = ids(keep); return Array.from(ids(from)).filter((id) => !k.has(id)).length; };
       if (choice === 'cloud') {
         if (!cloud) throw new Error('雲端目前沒有資料');
         saveBackup(state, '這台的資料（載入雲端前）');
+        const mine = state.actionLog;
+        const lost = dropped(state, cloud);
         conflict = null;
         adopt(cloud);
+        state.actionLog = L.merge(state.actionLog, mine);
+        commit(() => {}, { auto: true, log: '資料不一致，選擇載入雲端（這台有 ' + lost + ' 筆點數紀錄未保留）' });
         setSync('ok', '已載入雲端資料 · ' + U.fmtClock(Date.now()));
         return state;
       }
       if (cloud) saveBackup(cloud, '雲端的資料（被覆蓋前）');
+      state.actionLog = L.append(L.merge(state.actionLog, cloud && cloud.actionLog),
+        ['資料不一致，選擇覆蓋雲端（雲端有 ' + dropped(cloud, state) + ' 筆點數紀錄未保留）']);
       state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1, ((cloud && cloud.updatedAt) || 0) + 1);
       state.syncSeq = Math.max(state.syncSeq || 0, (cloud && cloud.syncSeq) || 0) + 1;
       persistLocal();
@@ -302,8 +315,47 @@
     });
   }
 
+  /* ---------- 連線中的電腦 ---------- */
+  function setBlocked(value) {
+    if (value === blocked) return;
+    blocked = value;
+    if (blocked) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      setSync('blocked', '這台電腦已被中斷雲端連線');
+    } else {
+      setSync('syncing', '連線已恢復，正在同步…');
+      sync(true).catch(() => {});
+    }
+  }
+
+  const myDevice = () => { const d = L.device(); return { id: d.id, name: d.name, app: L.appName() }; };
+  const announceDevices = () => document.dispatchEvent(new CustomEvent('petdevices'));
+
+  function applyPresence(res) {
+    presence = { supported: true, devices: res.devices || [], now: res.now || Date.now(), at: Date.now() };
+    setBlocked(!!res.blocked);
+    announceDevices();
+  }
+
+  function refreshDevices() {
+    if (config.mode !== 'sheet') return Promise.resolve();
+    return sheetCall('devicePing', { device: myDevice() }).then(applyPresence).catch((err) => {
+      if (!/未知的操作/.test(err.message)) return;
+      presence = { supported: false, devices: [], now: 0, at: Date.now() };
+      announceDevices();
+    });
+  }
+
+  function setDeviceBlocked(id, value) {
+    return sheetCall('deviceBlock', { device: myDevice(), target: id, blocked: value }).then(applyPresence);
+  }
+
+  const getPresence = () => presence;
+  const isBlocked = () => blocked;
+
   function sync(silent) {
-    if (config.mode !== 'sheet' || conflict) return Promise.resolve(state);
+    if (config.mode !== 'sheet' || conflict || blocked) return Promise.resolve(state);
     if (running) return running;
     if (!silent) setSync('syncing', '正在與 Google Sheets 同步…');
     const target = syncKey();
@@ -322,7 +374,7 @@
       })
       .then(() => {
         running = null;
-        if (!conflict && config.mode === 'sheet') {
+        if (!conflict && !blocked && config.mode === 'sheet') {
           verifiedAt = Date.now();
           setSync('ok', '已與 Google Sheets 同步 · ' + U.fmtClock(Date.now()));
           if ((state.updatedAt || 0) !== readMeta().base) scheduleRemoteSave(); // 同步途中又有新操作
@@ -331,7 +383,7 @@
       })
       .catch((err) => {
         running = null;
-        setSync('error', err.message + '（資料已暫存在這台裝置）');
+        if (!blocked) setSync('error', err.message + '（資料已暫存在這台裝置）');
         throw err;
       });
     return running;
@@ -348,11 +400,15 @@
       if (document.hidden || saveTimer) return;
       sync(true).catch(() => {});
     }, sec * 1000);
+    refreshDevices();
+    pingTimer = setInterval(refreshDevices, 60000); // 回報「我還在線上」，順便看有沒有被中斷
   }
 
   function stopPolling() {
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = null;
+    if (pingTimer) clearInterval(pingTimer);
+    pingTimer = null;
   }
 
   /* 切回這個分頁／視窗時馬上讀一次雲端，避免在舊畫面上操作 */
@@ -913,9 +969,12 @@
     const o = opts || {};
     const prevRev = state.updatedAt || 0;
     const prevSeq = state.syncSeq || 0;
+    const prevLog = state.actionLog || [];
+    const snap = o.log === undefined ? L.snapshot(state) : null;
     mutator(state);
     state.rules.forEach(r => Object.assign(r, M.ruleFields(r)));
     if (state.storyline) checkStorylineProgress(state);
+    state.actionLog = L.append(prevLog, snap ? L.describe(snap, state) : o.log ? [o.log] : []);
     state.updatedAt = Math.max(Date.now(), prevRev + 1); // 各電腦時鐘不準也保證只增不減
     state.syncSeq = prevSeq + 1;
     persistLocal();
@@ -1867,7 +1926,7 @@
     commit((s) => {
       Object.keys(s).forEach((k) => delete s[k]);
       Object.assign(s, migrate(obj));
-    });
+    }, { log: '匯入備份，取代全班資料' });
     return state;
   }
 
@@ -1893,7 +1952,7 @@
         s.classInfo.classStreak = 0;
         s.classMission.progress = 0;
       }
-    });
+    }, { log: keepRoster ? '清空點數與紀錄（保留名單）' : '完全重設全班資料' });
   }
 
   /* ---------- 雲端模式切換 ---------- */
@@ -1931,6 +1990,8 @@
     clearTimeout(saveTimer);
     saveTimer = null;
     conflict = null;
+    blocked = false;
+    presence = { supported: null, devices: [], now: 0, at: 0 };
     setSync('idle', '本機模式（資料存在這台裝置）');
     emit();
   }
@@ -2019,10 +2080,11 @@
     if (state.dailyTaskDate === today) return false;
     const auto = !(state.settings && state.settings.dailyTaskAutoReset === false);
     const hadDate = !!state.dailyTaskDate;
-    commit((s) => { if (auto && hadDate) resetDailyTaskLists(s); s.dailyTaskDate = today; }, { auto: true });
+    commit((s) => { if (auto && hadDate) resetDailyTaskLists(s); s.dailyTaskDate = today; },
+      { auto: true, log: auto && hadDate ? '系統自動：隔天重設今日任務' : false });
     return auto && hadDate;
   }
-  function resetDailyTasks() { commit((s) => { resetDailyTaskLists(s); s.dailyTaskDate = U.todayKey(); }); }
+  function resetDailyTasks() { commit((s) => { resetDailyTaskLists(s); s.dailyTaskDate = U.todayKey(); }, { log: '重設今日任務完成名單' }); }
 
   global.PetStore = {
     init, subscribe, commit, get, getConfig, saveConfig, getSync,
@@ -2037,6 +2099,7 @@
     exportJson, importJson, resetAll,
     connectSheet, useLocal, pullRemote, pushRemote, sheetCall,
     onConflict, getConflict, resolveConflict, reviewCloud, listBackups,
+    refreshDevices, setDeviceBlocked, getPresence, isBlocked,
     storylineStars, storylineWeeklyGain, storylineCurrentIndex, storylineChapterActionProgress,
     storylineChapterParticipantIds, storylineChapterParticipantStats,
     activateStoryline, updateChapterConfig, setChapterTaskDone, revertChapterClear, grantChapterPathReward,

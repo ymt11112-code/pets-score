@@ -306,6 +306,10 @@
   }
 
   function mainBody(s) {
+    if (S.isBlocked()) return [el('div', { class: 'dw-conflict' }, [
+      el('b', { text: '⛔ 這台電腦已被中斷連線' }),
+      el('span', { text: '到網頁老師後台「動作紀錄」按「恢復連線」即可繼續使用。' }),
+    ])];
     const conflict = S.getConflict();
     if (conflict) return [conflictPanel(conflict)];
     const bar = el('div', { class: 'dw-bar' }, [

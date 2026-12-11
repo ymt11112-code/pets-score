@@ -36,6 +36,7 @@ function doPost(e) {
 
     if (/^remoteAgent(Register|Poll|List|Close)$/.test(req.action || '')) return json(ebookAgent(req));
     if (/^remote(Create|Join|Status|Send|Poll|Close)$/.test(req.action || '')) return json(phoneRemote(req));
+    if (/^device(Ping|Block)$/.test(req.action || '')) return json(deviceRegistry(classKey, req));
 
     switch (req.action) {
       case 'load':
@@ -43,6 +44,7 @@ function doPost(e) {
 
       case 'save':
         if (!req.state) return json({ ok: false, error: '缺少 state 資料' });
+        if (req.deviceId && isDeviceBlocked(classKey, req.deviceId)) return json({ ok: false, blocked: true, error: '這台電腦已被中斷連線' });
         writeState(classKey, req.state);
         writeReadableSheets(classKey, req.state);
         return json({ ok: true, updatedAt: req.state.updatedAt || Date.now() });
@@ -172,6 +174,41 @@ function json(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
+/* 連線中的電腦：只記在 Script Properties，不動班級資料。被中斷的電腦不能再寫入。 */
+function readDevices(classKey) {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('devices:' + classKey) || '{}'); } catch (e) { return {}; }
+}
+function isDeviceBlocked(classKey, id) {
+  var d = readDevices(classKey)[String(id)];
+  return !!(d && d.blocked);
+}
+function deviceRegistry(classKey, req) {
+  var now = Date.now(), all = readDevices(classKey), me = req.device || {}, myId = String(me.id || '');
+  if (!/^[a-z0-9]{4,20}$/i.test(myId)) throw new Error('電腦代碼無效');
+  var mine = all[myId] || {};
+  mine.name = String(me.name || '未命名').slice(0, 20);
+  mine.app = String(me.app || '').slice(0, 10);
+  mine.seen = now;
+  all[myId] = mine;
+  if (req.action === 'deviceBlock') {
+    var target = String(req.target || '');
+    if (mine.blocked) throw new Error('這台電腦已被中斷連線，不能管理其他電腦');
+    if (target === myId) throw new Error('不能中斷自己這台');
+    if (!all[target]) throw new Error('找不到這台電腦');
+    all[target].blocked = !!req.blocked;
+  }
+  /* 30 天沒出現的移除（被中斷的保留）；最多 40 台，避免超過單一屬性的大小上限 */
+  var ids = Object.keys(all).filter(function (id) { return all[id].blocked || now - all[id].seen < 30 * 86400000; });
+  ids.sort(function (a, b) { return (all[b].blocked ? 1 : 0) - (all[a].blocked ? 1 : 0) || all[b].seen - all[a].seen; });
+  var kept = {};
+  ids.slice(0, 40).forEach(function (id) { kept[id] = all[id]; });
+  PropertiesService.getScriptProperties().setProperty('devices:' + classKey, JSON.stringify(kept));
+  return {
+    ok: true, now: now, blocked: !!mine.blocked,
+    devices: Object.keys(kept).map(function (id) { return { id: id, name: kept[id].name, app: kept[id].app, seen: kept[id].seen, blocked: !!kept[id].blocked }; }),
+  };
+}
+
 /* 手機遙控通道：只寫 Script Properties，不修改學生 state／可讀工作表。 */
 function phoneRemote(req) {
   var props = PropertiesService.getScriptProperties();

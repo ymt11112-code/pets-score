@@ -238,6 +238,8 @@ img { max-width: 100%; display: block; }
 .sync-chip.is-error .sync-chip__dot { background: #ff8d80; }
 .sync-chip.is-conflict { background: #fff1d6; color: #8a4b00; cursor: pointer; font-weight: 800; }
 .sync-chip.is-conflict .sync-chip__dot { background: #f08a00; animation: pulse 1s infinite; }
+.sync-chip.is-blocked { background: #ffe1dd; color: #9a1f10; font-weight: 800; }
+.sync-chip.is-blocked .sync-chip__dot { background: #d93a26; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 
 @keyframes pop-in { 0% { transform: scale(.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }

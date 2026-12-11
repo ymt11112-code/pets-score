@@ -1,7 +1,9 @@
 /* 模擬多台電腦共用同一個雲端：確認舊資料不會蓋掉新資料。不需要瀏覽器：node scripts/test-cloud-conflict.cjs */
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('node:assert/strict');
+const { backend } = require('./remote-test-backend.cjs');
+process.chdir(path.join(__dirname, '..'));
 const core = path.join(__dirname, '..', 'assets', 'js', 'core');
-const sources = ['util.js', 'model.js', 'attendance.js', 'store.js'].map((f) => fs.readFileSync(path.join(core, f), 'utf8'));
+const sources = ['util.js', 'model.js', 'attendance.js', 'action-log.js', 'store.js'].map((f) => fs.readFileSync(path.join(core, f), 'utf8'));
 const URL_ = 'https://script.google.com/macros/s/test/exec';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -20,6 +22,7 @@ function device(storage = new Map()) {
     fetch: async (url, opts) => {
       if (!d.online) throw new Error('沒有網路');
       const req = JSON.parse(opts.body);
+      if (d.service) { const reply = JSON.stringify(d.service.call(req)); return { text: async () => reply }; }
       if (req.action === 'save') { cloud = clone(req.state); saves++; return { text: async () => '{"ok":true}' }; }
       const body = JSON.stringify({ ok: true, state: cloud });
       return { text: async () => body };
@@ -73,6 +76,8 @@ const cloudPoints = () => cloud.students[0].points;
   assert.equal(A.points(), start + 15);
   assert.equal(A.S.getConflict(), null);
   assert.equal(A.S.listBackups()[0].state.students[0].points, start + 7, 'discarded copy is backed up');
+
+  await A.push(); await B.sync();        // 載入後 A 會上傳一筆動作紀錄
 
   /* 3. 老師選「用這台覆蓋雲端」；另一台接著載入，不詢問 */
   B.give(100); await B.push();
@@ -170,6 +175,66 @@ const cloudPoints = () => cloud.students[0].points;
   assert(E.S.getConflict());
   assert.equal(cloudPoints(), keep);
 
-  console.log('PASS cloud conflict protection: 10 scenarios');
+  /* 11. 動作紀錄：記下哪一台做了什麼，衝突時兩邊的紀錄都留著 */
+  A.S.get().actionLog = [];
+  const F = await connected(), G = await connected();
+  F.give(3); await F.push(); await G.sync();
+  const fid = cloud.actionLog[0].dev;
+  assert.match(cloud.actionLog[0].text, /加分「測試加分」\+3 點：/);
+  G.S.setAttendance(G.S.get().students[1].id, 'sick'); await G.push();
+  assert.match(cloud.actionLog[0].text, /點名 .* 設為病假：/);
+  assert.notEqual(cloud.actionLog[0].dev, fid, 'each computer has its own id');
+  await F.sync();
+  F.S.undoEntry(F.S.get().ledger[0].id); await F.push();
+  assert.match(cloud.actionLog[0].text, /^撤銷「測試加分」/);
+  await G.sync();
+  G.S.commit((s) => { s.rules[0].label = '改名的規則'; }); await G.push();
+  assert.equal(cloud.actionLog[0].text, '修改規則「改名的規則」');
+  await F.sync();
+  F.S.commit((s) => { s.settings.avatarCardSize = 120; }); await F.push();
+  assert.equal(cloud.actionLog[0].text, '修改規則「改名的規則」', 'display preference is not an action');
+  await G.sync();
+  G.give(9); await G.push();
+  F.give(4); await F.push();
+  assert(F.S.getConflict());
+  await F.S.resolveConflict('cloud'); await F.push();
+  const texts = cloud.actionLog.map((x) => x.text);
+  assert.match(texts[0], /選擇載入雲端（這台有 1 筆點數紀錄未保留）/);
+  assert(cloud.actionLog.some((x) => x.lost && /\+4 點/.test(x.text)), 'discarded action stays in the log, flagged');
+  await G.sync();
+  G.S.resetAll(true); await G.push();
+  assert.equal(cloud.actionLog[0].text, '清空點數與紀錄（保留名單）');
+  assert(cloud.actionLog.length > 3, 'reset keeps the log');
+
+  /* 12. 連線清單與中斷連線（跑真正的 Code.gs） */
+  const service = backend();
+  const join = async () => { const d = device(); d.service = service; await d.S.init(); await d.S.connectSheet(URL_, '501'); await d.S.refreshDevices(); return d; };
+  const H = await join(), I = await join();
+  await H.S.refreshDevices();
+  const list = H.S.getPresence().devices;
+  assert.equal(list.length, 2);
+  const idOf = (d) => JSON.parse(d.storage.get('classpet.device.v1')).id;
+  const stored = () => service.states.get('501').students[0].points;
+  await H.S.setDeviceBlocked(idOf(I), true);
+  const kept = stored();
+  I.give(5); await I.push();
+  assert.equal(stored(), kept, 'blocked computer cannot write');
+  assert(I.S.isBlocked(), 'blocked computer is told');
+  await assert.rejects(I.S.setDeviceBlocked(idOf(H), true), /已被中斷連線/);
+  await assert.rejects(H.S.setDeviceBlocked(idOf(H), true), /不能中斷自己/);
+  await H.S.setDeviceBlocked(idOf(I), false);
+  await I.S.refreshDevices(); await I.push();
+  assert(!I.S.isBlocked());
+  assert.equal(stored(), I.points(), 'reconnected computer uploads its pending change');
+
+  /* 13. Apps Script 還沒更新：照常同步，只是連線清單顯示需要更新 */
+  const J = device();
+  J.service = { call: (req) => (/^device/.test(req.action) ? { ok: false, error: '未知的操作：' + req.action } : service.call(req)) };
+  await J.S.init(); await J.S.connectSheet(URL_, '501'); await J.S.refreshDevices();
+  assert.equal(J.S.getPresence().supported, false);
+  assert.equal(J.S.getConflict(), null);
+  assert.equal(J.points(), stored());
+
+  console.log('PASS cloud conflict protection, action log and device control: 13 scenarios');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

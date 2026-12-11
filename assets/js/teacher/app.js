@@ -4359,6 +4359,7 @@
     rules: pageRules, settings: pageSettings, system: pageSystemSettings, sync: pageSync,
     storyline: pageStoryline,
     pk: pagePk,
+    actions: () => window.PetActionLogPage.render({ pageHead, card, refresh: render }),
   };
 
   /* PK 挑戰專區：大廳和遊戲都在 pk-arena.js／pk-games/，這裡只把後台的共用元件和
@@ -4440,7 +4441,7 @@
     const text = $('#syncText');
     function paint(s) {
       chip.className = 'sync-chip is-' + s.state;
-      text.textContent = s.state === 'ok' ? '雲端同步中' : s.state === 'error' ? '同步失敗' : s.state === 'syncing' ? '同步中…' : s.state === 'conflict' ? '⚠️ 請確認資料' : '本機模式';
+      text.textContent = s.state === 'ok' ? '雲端同步中' : s.state === 'error' ? '同步失敗' : s.state === 'syncing' ? '同步中…' : s.state === 'conflict' ? '⚠️ 請確認資料' : s.state === 'blocked' ? '⛔ 已被中斷連線' : '本機模式';
       chip.title = s.message || '';
     }
     paint(S.getSync());

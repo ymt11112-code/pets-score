@@ -3,6 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desktopWidget', {
+  computerName: process.env.COMPUTERNAME || '', // 動作紀錄用來標示是哪一台電腦
   toggleToolMaximize:()=>ipcRenderer.invoke('toggle-tool-maximize'),
   getToolFullscreen:()=>ipcRenderer.invoke('get-tool-fullscreen'),
   exitToolFullscreen:()=>ipcRenderer.invoke('exit-tool-fullscreen'),
