@@ -2278,8 +2278,8 @@
       const customNow = ((S.get().petPathNames || {})[pet.id] || {})[pathId] || '';
       const cap = (((S.get().pathCapacity || {})[pet.id] || {})[pathId]) || 0;
       const claimed = S.petPathClaimedCount(pet.id, pathId);
-      pathNameEl.appendChild(el('div', { class: 'row', style: { gap: '14px', flexWrap: 'wrap', marginTop: '10px' } }, [
-        el('div', { class: 'field', style: { maxWidth: '320px' } }, [
+      pathNameEl.appendChild(el('div', { class: 'row', style: { gap: '14px', flexWrap: 'wrap', alignItems: 'flex-end' } }, [
+        el('div', { class: 'field grow', style: { maxWidth: '460px' } }, [
           el('label', { class: 'field__label', text: '「' + pet.name + '」在這條路線的專屬名稱（留空就沿用班級預設）' }),
           el('input', {
             class: 'input', value: customNow, placeholder: '預設：' + globalName,
@@ -2290,7 +2290,7 @@
             },
           }),
         ]),
-        el('div', { class: 'field', style: { width: '200px' } }, [
+        el('div', { class: 'field', style: { width: '300px' } }, [
           el('label', { class: 'field__label', text: '班級限定名額（0＝不限，目前 ' + claimed + ' 人持有）' }),
           el('input', {
             class: 'input', type: 'number', min: '0', value: String(cap),
@@ -2356,9 +2356,9 @@
           editBtn,
         ]),
       ]),
+      paths.length ? el('div', { class: 'pet-grid-editor__only' }, [pathNameEl]) : null,
       levels.length ? gridEl : el('div', { class: 'empty', style: { padding: '10px 0' }, text: '還沒有設定任何等級門檻，請先到上面「寵物等級門檻」新增。' }),
-      el('div', { class: 'stack pet-grid-editor__only' }, [
-        paths.length ? pathNameEl : null,
+      el('div', { class: 'pet-grid-editor__only' }, [
         el('p', { class: 'card__sub', style: { margin: 0 }, text: '等級門檻是依「' + (((S.get().petRarities || []).find((r) => r.id === (pet.rarity || 'common')) || {}).name || pet.rarity || '普通') + '」這個稀有度分級共用的，要調整請到上面「寵物等級門檻」；這裡只設定這隻寵物在各階段要換上的圖片。' }),
       ]),
     ]);
